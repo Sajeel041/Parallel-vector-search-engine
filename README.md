@@ -1,1 +1,168 @@
-﻿# TODO: Document the Parallel Vector Search Engine
+﻿ Parallel Vector Search Engine
+
+A high-performance vector similarity search engine being developed from scratch using **C++ and OpenMP**. The project explores how parallel processing accelerates exact vector retrieval for semantic search, vector databases, and Retrieval-Augmented Generation (RAG).
+
+> **Project status:** In development. Features, commands, and benchmark configurations below describe the planned implementation. Performance results will be added after testing.
+
+## Overview
+
+Vector search finds the most relevant items in a dataset by comparing numerical representations (embeddings). As datasets grow, sequential similarity calculations become expensive. This project distributes the workload across CPU threads and evaluates the performance and correctness of different parallel search strategies.
+
+## Planned Features
+
+- Serial exhaustive vector similarity search as a reference implementation.
+- Parallel search using OpenMP.
+- Cosine similarity and exact top-K retrieval.
+- Shared and thread-local top-K result structures.
+- Static and dynamic workload scheduling.
+- Synthetic datasets and real text embeddings.
+- Correctness testing, performance benchmarking, and scalability analysis.
+- Optional interactive semantic search and benchmarking dashboard.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Documents or synthetic vectors] --> B[Embedding preparation]
+    B --> C[Vector storage]
+    Q[Query vector] --> D[Search engine]
+    C --> D
+    D --> E[Serial search]
+    D --> F[Parallel shared top-K]
+    D --> G[Parallel thread-local top-K]
+    G --> H[Merge local results]
+    E --> I[Final top-K results]
+    F --> I
+    H --> I
+    I --> J[Correctness and performance evaluation]
+```
+
+## Implementation Strategies
+
+| Strategy | Description | Design trade-off |
+| --- | --- | --- |
+| Serial search | One thread searches all vectors. | Simple reference; limited parallelism. |
+| Shared top-K | Multiple threads compute similarity and update a synchronized result structure. | Lower result-storage overhead; potential lock contention. |
+| Thread-local top-K | Each thread maintains its own top-K results, followed by a final merge. | Reduced synchronization; additional local storage and merge cost. |
+
+All strategies will use the same similarity metric and deterministic tie-breaking rules. Pre-normalized vectors will allow cosine similarity to be calculated using a dot product.
+
+## Tech Stack
+
+| Technology | Purpose |
+| --- | --- |
+| C++17 | Core search engine and data structures |
+| OpenMP | Shared-memory parallel processing |
+| CMake | Build configuration |
+| Python | Dataset preparation and visualization |
+| Sentence Transformers | Optional real-world text embeddings |
+| NumPy / Matplotlib | Data processing and benchmark plots |
+
+## Proposed Repository Structure
+
+```text
+.
+├── src/                 # Serial and parallel search implementations
+├── include/             # C++ headers
+├── scripts/             # Dataset generation and plotting
+├── data/                # Input datasets (large files excluded from Git)
+├── tests/               # Correctness and boundary tests
+├── results/             # Benchmark outputs and plots
+├── report/              # Academic project report
+├── frontend/            # Optional demonstration interface
+├── CMakeLists.txt
+├── README.md
+└── .gitignore
+```
+
+## Getting Started
+
+### Prerequisites
+
+- A C++17 compiler with OpenMP support (e.g., GCC/G++).
+- CMake.
+- Python 3 for optional dataset preparation and plotting.
+
+### Build
+
+Once the build configuration is implemented, the intended build commands are:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+```
+
+Executable names, runtime arguments, dataset generation commands, and test instructions will be documented once implemented.
+
+## Experimental Design
+
+| Parameter | Planned configuration |
+| --- | --- |
+| Dataset sizes | 100,000 and 1,000,000 vectors |
+| Vector dimensions | 384 |
+| Worker configurations | 2, 4, and 8 threads, subject to hardware support |
+| Top-K | 5, 10, and 20 |
+| Repetitions | 5 per configuration |
+| Similarity metric | Cosine similarity |
+| Scheduling | Static and dynamic |
+
+Dataset sizes may be adjusted according to available memory. Each serial and parallel configuration will be run at least three times, with the median runtime reported. Timing will include required synchronization and result merging; dataset loading and embedding generation will be reported separately from search execution. All approaches will use equivalent inputs and compiler optimization settings.
+
+### Performance Metrics
+
+- **Execution time:** Median elapsed search time across repeated runs.
+- **Speedup:** `serial median time / parallel median time`.
+- **Parallel efficiency:** `speedup / number of threads × 100%`.
+- **Scalability:** Performance as input size and thread count increase.
+- **Bottleneck analysis:** Synchronization, memory bandwidth, workload distribution, and merge overhead.
+
+### Benchmark Results
+
+Actual measurements and hardware details will be added after experiments. No performance claims have been made yet.
+
+## Correctness Testing
+
+The parallel implementations will be validated against the serial reference using matching document IDs and similarity scores within a documented floating-point tolerance.
+
+Planned test cases include:
+
+- Normal datasets and queries.
+- Uneven workload partitions (e.g., 100,003 vectors).
+- Empty datasets and datasets containing fewer than K vectors.
+- Duplicate vectors and tied similarity scores.
+- Invalid dimensions, invalid K values, and zero-norm vectors (with explicit handling).
+- More worker threads than available vectors.
+
+## Applications
+
+- Semantic document search.
+- Retrieval-Augmented Generation (RAG).
+- Vector database fundamentals.
+- Recommendation and similarity retrieval systems.
+- News article retrieval and AI-powered information retrieval.
+
+## Development Roadmap
+
+- [ ] Implement vector storage and cosine similarity.
+- [ ] Implement serial top-K search.
+- [ ] Implement shared top-K OpenMP search.
+- [ ] Implement thread-local top-K OpenMP search.
+- [ ] Add automated correctness tests.
+- [ ] Benchmark and compare parallel strategies.
+- [ ] Integrate real-world text embeddings.
+- [ ] Generate performance plots and document findings.
+- [ ] Build an optional demonstration dashboard.
+
+## Academic Context
+
+This project is being developed for the **Parallel Processing Programming** course at GIK Institute. The focus is on implementing meaningful parallel computation, evaluating design trade-offs, validating correctness, and measuring real performance.
+
+The final submission will include serial and parallel source code, build and run instructions, correctness tests, measured timings, hardware details, member contributions, reused-material credits, and a short report. Performance comparisons will be written by the project team based on their own experimental observations.
+
+## References and Credits
+
+- [OpenMP](https://www.openmp.org/)
+- [CMake](https://cmake.org/)
+- [Sentence Transformers](https://www.sbert.net/)
+
+Additional dataset, library, and reused-material credits will be added as the project develops.S
