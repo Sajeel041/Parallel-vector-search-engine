@@ -1,5 +1,3 @@
-﻿// TODO: Declare serial search interface
-
 #ifndef PVS_SERIAL_SEARCH_HPP
 #define PVS_SERIAL_SEARCH_HPP
 

@@ -1,8 +1,7 @@
 #include "pvs/serial_search.hpp"
-#include "pvs/similarity.hpp"
 #include "pvs/topk.hpp"
+#include "search_detail.hpp"
 
-#include <algorithm>
 #include <stdexcept>
 #include <cmath>
 #include <utility>
@@ -15,35 +14,23 @@ std::vector<SearchResult> serial_search(
     std::size_t k
 )
 {
-    // Validate query dimensions
-    if (query.size() != dataset.dimension())
-    {
-        throw std::invalid_argument(
-            "Query dimensions do not match dataset dimensions"
-        );
-    }
-
-    // Handle empty dataset or zero requested results
-    if (dataset.empty() || k == 0)
+    const auto limit = detail::search_limit(dataset, query, k);
+    if (limit == 0)
     {
         return {};
     }
 
-    TopK results(std::min(k, dataset.size()));
+    const detail::CosineQuery scorer(query);
+    TopK results(limit);
 
     // Calculate similarity for every vector
     for (std::size_t i = 0; i < dataset.size(); ++i)
     {
-        double score = cosine_similarity(
-            query,
-            dataset.get(i)
-        );
+        const double score = scorer.score(dataset, i);
 
         if (!std::isfinite(score))
         {
-            throw std::invalid_argument(
-                "Invalid similarity score"
-            );
+            throw std::invalid_argument("Dataset vectors must have finite, nonzero norms");
         }
 
         results.add({i, score});

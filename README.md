@@ -2,7 +2,7 @@
 
 A high-performance vector similarity search engine being developed from scratch using **C++ and OpenMP**. The project explores how parallel processing accelerates exact vector retrieval for semantic search, vector databases, and Retrieval-Augmented Generation (RAG).
 
-> **Project status:** Vector storage, dataset validation, cosine similarity, and serial search are implemented. OpenMP search and benchmarking are in development.
+> **Project status:** Exact serial and OpenMP search are implemented and tested. The command-line interface and benchmarking are in development.
 
 ## Overview
 
@@ -45,7 +45,7 @@ flowchart TD
 | Shared top-K | Multiple threads compute similarity and update a synchronized result structure. | Lower result-storage overhead; potential lock contention. |
 | Thread-local top-K | Each thread maintains its own top-K results, followed by a final merge. | Reduced synchronization; additional local storage and merge cost. |
 
-All strategies will use the same similarity metric and deterministic tie-breaking rules. Pre-normalized vectors will allow cosine similarity to be calculated using a dot product.
+All strategies use cosine similarity and break score ties by ascending row ID. The dataset caches vector norms so each query can reuse them. See [the search algorithms](docs/algorithms.md) for the scheduling, memory, and input rules.
 
 ## Tech Stack
 
@@ -91,7 +91,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-This builds the C++ library and runs the vector, similarity, dataset, and serial-search tests. CMake 3.16 users can run `ctest -C Release --output-on-failure` from inside `build`.
+This builds the C++ library and runs its core and search tests. CMake 3.16 users can run `ctest -C Release --output-on-failure` from inside `build`.
 
 ## Experimental Design
 
@@ -144,9 +144,9 @@ Planned test cases include:
 
 - [x] Implement vector storage and cosine similarity.
 - [x] Implement serial top-K search.
-- [ ] Implement shared top-K OpenMP search.
-- [ ] Implement thread-local top-K OpenMP search.
-- [ ] Add automated correctness tests.
+- [x] Implement shared top-K OpenMP search.
+- [x] Implement thread-local top-K OpenMP search.
+- [x] Add automated correctness tests.
 - [ ] Benchmark and compare parallel strategies.
 - [ ] Integrate real-world text embeddings.
 - [ ] Generate performance plots and document findings.

@@ -7,7 +7,9 @@ namespace pvs {
 
 double dot_product(const Vector& a, const Vector& b)
 {
-    if (a.size() != b.size())
+    const auto& left = a.data();
+    const auto& right = b.data();
+    if (left.size() != right.size())
     {
         throw std::invalid_argument(
             "Vectors must have the same dimensions"
@@ -16,9 +18,9 @@ double dot_product(const Vector& a, const Vector& b)
 
     double result = 0.0;
 
-    for (std::size_t i = 0; i < a.size(); ++i)
+    for (std::size_t i = 0; i < left.size(); ++i)
     {
-        result += static_cast<double>(a[i]) * b[i];
+        result += static_cast<double>(left[i]) * right[i];
     }
 
     return result;
@@ -29,9 +31,9 @@ double magnitude(const Vector& v)
 {
     double sum = 0.0;
 
-    for (std::size_t i = 0; i < v.size(); ++i)
+    for (float value : v.data())
     {
-        sum += static_cast<double>(v[i]) * v[i];
+        sum += static_cast<double>(value) * value;
     }
 
     return std::sqrt(sum);

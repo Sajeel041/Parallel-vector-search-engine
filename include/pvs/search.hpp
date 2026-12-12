@@ -1,5 +1,3 @@
-﻿// TODO: Define common search interfaces
-
 #ifndef PVS_SEARCH_HPP
 #define PVS_SEARCH_HPP
 

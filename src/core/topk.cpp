@@ -38,6 +38,14 @@ void TopK::add(SearchResult candidate)
     }
 }
 
+void TopK::merge(const TopK& other)
+{
+    for (const SearchResult& candidate : other.heap_)
+    {
+        add(candidate);
+    }
+}
+
 std::vector<SearchResult> TopK::finish() &&
 {
     std::sort_heap(heap_.begin(), heap_.end(), better);

@@ -11,7 +11,12 @@ namespace pvs {
 
 class Dataset {
 private:
-    std::vector<Vector> vectors;
+    struct Entry {
+        Vector vector;
+        double norm;
+    };
+
+    std::vector<Entry> vectors;
     std::size_t dimensions;
 
 public:
@@ -20,6 +25,7 @@ public:
     void add(const Vector& vector);
 
     const Vector& get(std::size_t index) const;
+    double norm(std::size_t index) const;
 
     std::size_t size() const;
 

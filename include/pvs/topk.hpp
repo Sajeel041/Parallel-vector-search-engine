@@ -14,6 +14,8 @@ public:
 
     // Candidates have finite scores and unique IDs.
     void add(SearchResult candidate);
+    // Merge candidates from a disjoint partition.
+    void merge(const TopK& other);
     std::vector<SearchResult> finish() &&;
 
 private:

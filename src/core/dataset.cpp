@@ -1,5 +1,6 @@
 ﻿
 #include "pvs/dataset.hpp"
+#include "pvs/similarity.hpp"
 
 #include <stdexcept>
 
@@ -26,13 +27,18 @@ void Dataset::add(const Vector& vector)
         );
     }
 
-    vectors.push_back(vector);
+    vectors.push_back({vector, magnitude(vector)});
 }
 
 
 const Vector& Dataset::get(std::size_t index) const
 {
-    return vectors.at(index);
+    return vectors.at(index).vector;
+}
+
+double Dataset::norm(std::size_t index) const
+{
+    return vectors.at(index).norm;
 }
 
 
