@@ -1,11 +1,11 @@
-﻿// TODO: Implement serial vector search
-
 #include "pvs/serial_search.hpp"
 #include "pvs/similarity.hpp"
+#include "pvs/topk.hpp"
 
 #include <algorithm>
 #include <stdexcept>
 #include <cmath>
+#include <utility>
 
 namespace pvs {
 
@@ -29,12 +29,7 @@ std::vector<SearchResult> serial_search(
         return {};
     }
 
-    // Ensure k does not exceed dataset size
-    k = std::min(k, dataset.size());
-
-    std::vector<SearchResult> results;
-
-    results.reserve(dataset.size());
+    TopK results(std::min(k, dataset.size()));
 
     // Calculate similarity for every vector
     for (std::size_t i = 0; i < dataset.size(); ++i)
@@ -51,28 +46,10 @@ std::vector<SearchResult> serial_search(
             );
         }
 
-        results.push_back({i, score});
+        results.add({i, score});
     }
 
-    // Sort results in descending order of similarity
-    std::sort(
-        results.begin(),
-        results.end(),
-        [](const SearchResult& a, const SearchResult& b)
-        {
-            if (a.score == b.score)
-            {
-                return a.id < b.id;
-            }
-
-            return a.score > b.score;
-        }
-    );
-
-    // Keep only the Top-K results
-    results.resize(k);
-
-    return results;
+    return std::move(results).finish();
 }
 
 } // namespace pvs

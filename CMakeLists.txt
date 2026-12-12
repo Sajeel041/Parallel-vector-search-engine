@@ -6,6 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(pvs STATIC
     src/core/dataset.cpp
     src/core/similarity.cpp
+    src/core/topk.cpp
     src/core/vector.cpp
     src/search/serial_search.cpp
 )
