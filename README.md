@@ -2,7 +2,7 @@
 
 A high-performance vector similarity search engine being developed from scratch using **C++ and OpenMP**. The project explores how parallel processing accelerates exact vector retrieval for semantic search, vector databases, and Retrieval-Augmented Generation (RAG).
 
-> **Project status:** Exact serial and OpenMP search are available through the C++ library and CSV command-line tool. Benchmarking is in development.
+> **Project status:** Exact serial and OpenMP search are available through the C++ library and CSV command-line tool. The benchmark runner records timings and checks every result against serial search.
 
 ## Overview
 
@@ -127,7 +127,7 @@ Dataset sizes may be adjusted according to available memory. Each serial and par
 
 ### Benchmark Results
 
-Actual measurements and hardware details will be added after experiments. No performance claims have been made yet.
+See [Benchmarking](docs/benchmarking.md) for the commands, timing method, and CSV and plot formats.
 
 ## Correctness Testing
 

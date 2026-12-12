@@ -1,1 +1,101 @@
-﻿# TODO: Visualize benchmark results
+"""Summarize raw benchmark timings and plot median time and speedup."""
+
+import argparse
+import csv
+import math
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+from matplotlib import pyplot as plt
+
+
+def read_timings(paths):
+    timings = defaultdict(lambda: defaultdict(list))
+    for path in paths:
+        with path.open(newline="", encoding="utf-8-sig") as source:
+            for row in csv.DictReader(source):
+                experiment = tuple(int(row[key]) for key in ("rows", "dimensions", "k", "seed"))
+                config = (
+                    row["strategy"],
+                    row["schedule"],
+                    int(row["threads_requested"]),
+                    int(row["threads_used"]),
+                )
+                elapsed = float(row["elapsed_ms"])
+                if not math.isfinite(elapsed) or elapsed <= 0 or min(config[2:]) <= 0:
+                    raise ValueError(f"{path} contains an invalid timing or thread count")
+                timings[experiment][config].append(elapsed)
+    return timings
+
+
+def plot_experiments(timings, output):
+    if not timings:
+        raise ValueError("No benchmark timings found")
+    figure, axes = plt.subplots(
+        len(timings), 2, squeeze=False, figsize=(11, 3.4 * len(timings)), layout="constrained"
+    )
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow([
+        "rows", "dimensions", "k", "seed", "strategy", "schedule",
+        "threads_requested", "threads_used", "trials", "median_ms", "speedup", "efficiency_pct",
+    ])
+    for (experiment, trials), (runtime, speedup) in zip(sorted(timings.items()), axes):
+        medians = {config: statistics.median(samples) for config, samples in trials.items()}
+        serial = medians.get(("serial", "none", 1, 1))
+        if serial is None:
+            raise ValueError(f"Missing serial baseline for rows/dimensions/K/seed {experiment}")
+
+        series = defaultdict(list)
+        for (strategy, schedule, requested, used), median in sorted(medians.items()):
+            config = (strategy, schedule, requested, used)
+            ratio = serial / median
+            writer.writerow([*experiment, *config, len(trials[config]),
+                             f"{median:.6f}", f"{ratio:.3f}", f"{ratio / used * 100:.1f}"])
+            if strategy != "serial":
+                series[strategy, schedule].append((requested, used, median, ratio))
+
+        runtime.axhline(serial, color="0.4", linestyle=":", label="Serial")
+        speedup.axhline(1, color="0.4", linestyle=":")
+        colors = {"local": "#176b6f", "shared": "#a34d24"}
+        for (strategy, schedule), points in sorted(series.items()):
+            requested, used, medians_ms, ratios = zip(*points)
+            style = "-" if schedule == "static" else "--"
+            label = f"{strategy.capitalize()}, {schedule}"
+            runtime.plot(requested, medians_ms, style, marker="o", color=colors[strategy], label=label)
+            speedup.plot(requested, ratios, style, marker="o", color=colors[strategy])
+            for x, actual, ratio in zip(requested, used, ratios):
+                if x != actual:
+                    speedup.annotate(f"{actual} used", (x, ratio), xytext=(3, 5),
+                                     textcoords="offset points", fontsize=8)
+
+        rows, dimensions, k, seed = experiment
+        runtime.set_title(f"{rows:,} rows · {dimensions} dimensions · K = {k} · seed {seed}")
+        runtime.set_ylabel("Median search time (ms)")
+        speedup.set_ylabel("Speedup vs. serial (×)")
+        runtime.legend(fontsize=8)
+        ticks = sorted({point[0] for points in series.values() for point in points})
+        for axis in (runtime, speedup):
+            axis.set_xlabel("Requested OpenMP threads")
+            axis.set_xticks(ticks)
+            axis.grid(axis="y", alpha=0.25)
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, dpi=150)
+    plt.close(figure)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("csv", nargs="+", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        plot_experiments(read_timings(args.csv), args.output)
+    except (KeyError, OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
