@@ -1,1 +1,116 @@
-﻿// TODO: Add application entry point
+#include "pvs/io.hpp"
+#include "pvs/parallel_search.hpp"
+#include "pvs/serial_search.hpp"
+
+#include <charconv>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+
+namespace {
+
+constexpr auto usage =
+    "Usage: pvs_search DATASET.csv QUERY.csv K [serial | shared THREADS [static|dynamic]"
+    " | local THREADS [static|dynamic]]\n";
+
+template <typename Integer>
+Integer parse_count(std::string_view text, const char* name)
+{
+    Integer value{};
+    const auto end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, value);
+    if (parsed.ec != std::errc{} || parsed.ptr != end)
+    {
+        throw std::invalid_argument(std::string(name) + " must be a nonnegative integer");
+    }
+    return value;
+}
+
+std::ifstream open_input(const char* path)
+{
+    std::ifstream input(path);
+    if (!input)
+    {
+        throw std::runtime_error(std::string("Could not open ") + path);
+    }
+    return input;
+}
+
+} // namespace
+
+int main(int argc, char* argv[])
+{
+    if (argc == 2 && std::string_view(argv[1]) == "--help")
+    {
+        std::cout << usage;
+        return 0;
+    }
+    if (argc < 4 || argc > 7)
+    {
+        std::cerr << usage;
+        return 2;
+    }
+
+    try
+    {
+        const auto k = parse_count<std::size_t>(argv[3], "K");
+        const std::string_view strategy = argc >= 5 ? argv[4] : "serial";
+        pvs::ParallelOptions options;
+        if (strategy == "serial")
+        {
+            if (argc > 5)
+            {
+                throw std::invalid_argument("Serial search takes no thread or scheduling arguments");
+            }
+        }
+        else
+        {
+            if (strategy != "shared" && strategy != "local")
+            {
+                throw std::invalid_argument("Strategy must be serial, shared, or local");
+            }
+            if (argc < 6)
+            {
+                throw std::invalid_argument("Parallel search requires a thread count");
+            }
+            options.strategy = strategy == "shared"
+                ? pvs::ParallelStrategy::Shared : pvs::ParallelStrategy::ThreadLocal;
+            const auto threads = parse_count<unsigned int>(argv[5], "Thread count");
+            if (threads == 0 || threads > static_cast<unsigned int>(std::numeric_limits<int>::max()))
+            {
+                throw std::invalid_argument("Thread count must be a positive int");
+            }
+            options.threads = static_cast<int>(threads);
+            const std::string_view schedule = argc == 7 ? argv[6] : "static";
+            if (schedule != "static" && schedule != "dynamic")
+            {
+                throw std::invalid_argument("Schedule must be static or dynamic");
+            }
+            options.schedule = schedule == "static" ? pvs::Schedule::Static : pvs::Schedule::Dynamic;
+        }
+
+        auto query_file = open_input(argv[2]);
+        const auto query = pvs::read_query_csv(query_file);
+        auto dataset_file = open_input(argv[1]);
+        const auto dataset = pvs::read_dataset_csv(dataset_file, query.size());
+        const auto results = strategy == "serial"
+            ? pvs::serial_search(dataset, query, k)
+            : pvs::parallel_search(dataset, query, k, options);
+
+        std::cout << "id,score\n" << std::setprecision(std::numeric_limits<double>::max_digits10);
+        for (const auto& result : results)
+        {
+            std::cout << result.id << ',' << result.score << '\n';
+        }
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "pvs_search: " << error.what() << '\n';
+        return 1;
+    }
+}

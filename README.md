@@ -2,7 +2,7 @@
 
 A high-performance vector similarity search engine being developed from scratch using **C++ and OpenMP**. The project explores how parallel processing accelerates exact vector retrieval for semantic search, vector databases, and Retrieval-Augmented Generation (RAG).
 
-> **Project status:** Exact serial and OpenMP search are implemented and tested. The command-line interface and benchmarking are in development.
+> **Project status:** Exact serial and OpenMP search are available through the C++ library and CSV command-line tool. Benchmarking is in development.
 
 ## Overview
 
@@ -65,7 +65,7 @@ All strategies use cosine similarity and break score ties by ascending row ID. T
 ├── src/                 # Serial and parallel search implementations
 ├── include/             # C++ headers
 ├── scripts/             # Dataset generation and plotting
-├── data/                # Input datasets (large files excluded from Git)
+├── datasets/            # Input dataset format and generated vectors
 ├── tests/               # Correctness and boundary tests
 ├── results/             # Benchmark outputs and plots
 ├── report/              # Academic project report
@@ -92,6 +92,16 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 This builds the C++ library and runs its core and search tests. CMake 3.16 users can run `ctest -C Release --output-on-failure` from inside `build`.
+
+### Run a search
+
+```bash
+python3 scripts/generate_dataset.py datasets/generated/demo --rows 1000 --dimensions 16
+./build/pvs_search datasets/generated/demo/dataset.csv datasets/generated/demo/query.csv 5
+./build/pvs_search datasets/generated/demo/dataset.csv datasets/generated/demo/query.csv 5 local 4 dynamic
+```
+
+The program prints `id,score` rows in ranked order. Use `shared` for the shared heap, `local` for thread-local heaps, and `serial` for the default baseline. Multi-config Windows builds put the executable under `build/Release/`. See [Dataset files](datasets/README.md) for the input format.
 
 ## Experimental Design
 

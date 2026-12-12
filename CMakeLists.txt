@@ -7,6 +7,7 @@ find_package(OpenMP REQUIRED COMPONENTS CXX)
 
 add_library(pvs STATIC
     src/core/dataset.cpp
+    src/core/io.cpp
     src/core/similarity.cpp
     src/core/topk.cpp
     src/core/vector.cpp
@@ -17,6 +18,9 @@ add_library(pvs STATIC
 target_include_directories(pvs PUBLIC include)
 target_compile_features(pvs PUBLIC cxx_std_17)
 target_link_libraries(pvs PRIVATE OpenMP::OpenMP_CXX)
+
+add_executable(pvs_search src/main.cpp)
+target_link_libraries(pvs_search PRIVATE pvs)
 
 include(CTest)
 if(BUILD_TESTING)
