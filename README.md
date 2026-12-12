@@ -1,8 +1,8 @@
-﻿ Parallel Vector Search Engine
+# Parallel Vector Search Engine
 
 A high-performance vector similarity search engine being developed from scratch using **C++ and OpenMP**. The project explores how parallel processing accelerates exact vector retrieval for semantic search, vector databases, and Retrieval-Augmented Generation (RAG).
 
-> **Project status:** In development. Features, commands, and benchmark configurations below describe the planned implementation. Performance results will be added after testing.
+> **Project status:** Vector storage, dataset validation, cosine similarity, and serial search are implemented. OpenMP search and benchmarking are in development.
 
 ## Overview
 
@@ -85,14 +85,13 @@ All strategies will use the same similarity metric and deterministic tie-breakin
 
 ### Build
 
-Once the build configuration is implemented, the intended build commands are:
-
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
 ```
 
-Executable names, runtime arguments, dataset generation commands, and test instructions will be documented once implemented.
+This builds the C++ library and runs the vector, similarity, dataset, and serial-search tests. CMake 3.16 users can run `ctest -C Release --output-on-failure` from inside `build`.
 
 ## Experimental Design
 
@@ -143,8 +142,8 @@ Planned test cases include:
 
 ## Development Roadmap
 
-- [ ] Implement vector storage and cosine similarity.
-- [ ] Implement serial top-K search.
+- [x] Implement vector storage and cosine similarity.
+- [x] Implement serial top-K search.
 - [ ] Implement shared top-K OpenMP search.
 - [ ] Implement thread-local top-K OpenMP search.
 - [ ] Add automated correctness tests.
@@ -165,4 +164,4 @@ The final submission will include serial and parallel source code, build and run
 - [CMake](https://cmake.org/)
 - [Sentence Transformers](https://www.sbert.net/)
 
-Additional dataset, library, and reused-material credits will be added as the project develops.S
+Additional dataset, library, and reused-material credits will be added as the project develops.

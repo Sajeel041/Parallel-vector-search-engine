@@ -1,40 +1,31 @@
 
 #include "pvs/vector.hpp"
 
-#include <iostream>
+#include <cassert>
+#include <stdexcept>
 #include <vector>
 
 int main()
 {
-    // Create an embedding vector
-    std::vector<float> values = {0.21f, 0.45f, 0.12f, 0.89f};
+    const pvs::Vector empty;
+    assert(empty.empty());
+    assert(empty.size() == 0);
 
-    pvs::Vector embedding(values);
+    const std::vector<float> values = {0.21f, 0.45f, 0.12f, 0.89f};
+    const pvs::Vector embedding(values);
+    assert(!embedding.empty());
+    assert(embedding.size() == values.size());
+    assert(embedding.data() == values);
+    assert(embedding[2] == values[2]);
 
-    // Test vector properties
-    std::cout << "Vector size: " << embedding.size() << '\n';
-    std::cout << "Is empty: "
-              << (embedding.empty() ? "Yes" : "No") << '\n';
-
-    // Print vector elements
-    std::cout << "\nVector elements:\n";
-
-    for (std::size_t i = 0; i < embedding.size(); ++i)
+    bool out_of_range = false;
+    try
     {
-        std::cout << "Dimension " << i
-                  << ": " << embedding[i] << '\n';
+        embedding[values.size()];
     }
-
-    // Access underlying storage
-    std::cout << "\nMemory addresses:\n";
-
-    for (std::size_t i = 0; i < embedding.size(); ++i)
+    catch (const std::out_of_range&)
     {
-        std::cout << "Dimension " << i
-                  << ": "
-                  << static_cast<const void*>(&embedding.data()[i])
-                  << '\n';
+        out_of_range = true;
     }
-
-    return 0;
+    assert(out_of_range);
 }
