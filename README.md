@@ -1,8 +1,8 @@
 # Parallel Vector Search Engine
 
-A high-performance vector similarity search engine being developed from scratch using **C++ and OpenMP**. The project explores how parallel processing accelerates exact vector retrieval for semantic search, vector databases, and Retrieval-Augmented Generation (RAG).
+A vector similarity search engine built in **C++ and OpenMP**. It compares three exact search strategies for retrieving the K closest vectors by cosine similarity.
 
-> **Project status:** Exact serial and OpenMP search are available through the C++ library and CSV command-line tool. The benchmark runner records timings and checks every result against serial search.
+Exact serial and OpenMP search are available through the C++ library and CSV command-line tool. The benchmark runner records timings and checks every result against serial search.
 
 ## Overview
 
@@ -40,11 +40,11 @@ flowchart TD
 
 | Strategy | Description | Design trade-off |
 | --- | --- | --- |
-| Serial search | One thread searches all vectors. | Simple reference; limited parallelism. |
-| Shared top-K | Multiple threads compute similarity and update a synchronized result structure. | Lower result-storage overhead; potential lock contention. |
-| Thread-local top-K | Each thread maintains its own top-K results, followed by a final merge. | Reduced synchronization; additional local storage and merge cost. |
+| Serial search | One thread searches all vectors. | A simple reference limited to one thread. |
+| Shared top-K | Multiple threads compute similarity and update a synchronized result structure. | Lower result-storage overhead with potential lock contention. |
+| Thread-local top-K | Each thread maintains its own top-K results, followed by a final merge. | Reduces synchronization at the cost of local storage and a merge. |
 
-All strategies use cosine similarity and break score ties by ascending row ID. The dataset caches vector norms so each query can reuse them. See [the search algorithms](docs/algorithms.md) for the scheduling, memory, and input rules.
+All strategies use cosine similarity and break score ties by ascending row ID. The dataset caches vector norms so each query can reuse them. [Scheduling, memory, and input rules](docs/algorithms.md)
 
 ## Tech Stack
 
@@ -90,7 +90,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-This builds the C++ library and runs its core and search tests. CMake 3.16 users can run `ctest -C Release --output-on-failure` from inside `build`.
+The reference build uses GCC 13 on Ubuntu under WSL2. With older CTest versions, run `ctest -C Release --output-on-failure` from inside `build`.
 
 ### Run a search
 
@@ -106,17 +106,17 @@ The same CLI can search text converted to TF-IDF vectors. The text demo includes
 
 ## Experimental Design
 
-| Parameter | Planned configuration |
+| Parameter | Measured configuration |
 | --- | --- |
 | Dataset sizes | 100,000 and 1,000,000 vectors |
 | Vector dimensions | 384 |
-| Worker configurations | 2, 4, and 8 threads, subject to hardware support |
+| Worker configurations | 1 thread for serial search and 2 or 4 for OpenMP |
 | Top-K | 5, 10, and 20 |
 | Repetitions | 5 per configuration |
 | Similarity metric | Cosine similarity |
 | Scheduling | Static and dynamic |
 
-Dataset sizes may be adjusted according to available memory. Each serial and parallel configuration will be run at least three times, with the median runtime reported. Timing will include required synchronization and result merging; dataset loading and embedding generation will be reported separately from search execution. All approaches will use equivalent inputs and compiler optimization settings.
+Each configuration uses the same inputs and Release build. Timings include scoring, synchronization, and result merging. Input generation and correctness checks occur outside the timed interval.
 
 ### Performance Metrics
 
@@ -128,19 +128,17 @@ Dataset sizes may be adjusted according to available memory. Each serial and par
 
 ### Benchmark Results
 
-See [Benchmarking](docs/benchmarking.md) for the commands, timing method, and CSV and plot formats.
+With K = 10 and four threads, thread-local search delivered a **3.07× speedup** over serial search on 100,000 vectors and a **2.82× speedup** on 1,000,000 vectors. [Benchmark methods and results](docs/benchmarking.md)
 
 ## Correctness Testing
 
-The parallel implementations will be validated against the serial reference using matching document IDs and similarity scores within a documented floating-point tolerance.
-
-Planned test cases include:
+The test suite compares both OpenMP strategies with serial search using matching row IDs and a score tolerance of 1e-12. It covers these cases among others.
 
 - Normal datasets and queries.
-- Uneven workload partitions (e.g., 100,003 vectors).
+- Uneven workload partitions.
 - Empty datasets and datasets containing fewer than K vectors.
 - Duplicate vectors and tied similarity scores.
-- Invalid dimensions, invalid K values, and zero-norm vectors (with explicit handling).
+- Incompatible dimensions, zero K, and zero or non-finite norms.
 - More worker threads than available vectors.
 
 ## Applications
@@ -158,9 +156,9 @@ Planned test cases include:
 - [x] Implement shared top-K OpenMP search.
 - [x] Implement thread-local top-K OpenMP search.
 - [x] Add automated correctness tests.
-- [ ] Benchmark and compare parallel strategies.
+- [x] Benchmark and compare parallel strategies.
 - [x] Add a text-to-vector workflow and document search demo.
-- [ ] Generate performance plots and document findings.
+- [x] Generate performance plots and document findings.
 - [ ] Build an optional demonstration dashboard.
 
 ## Academic Context
