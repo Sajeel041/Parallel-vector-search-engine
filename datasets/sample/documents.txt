@@ -1,0 +1,6 @@
+Vector search scores an input embedding against the vectors stored in a dataset.
+Shared OpenMP search updates a single heap in a critical section.
+Thread-local OpenMP search keeps a heap per worker and merges the local top-k results.
+Static scheduling assigns fixed partitions, while dynamic scheduling hands out chunks to available workers.
+Cosine similarity compares direction by dividing the dot product by the product of both vector norms.
+Benchmark speedup compares median serial runtime with median parallel runtime.

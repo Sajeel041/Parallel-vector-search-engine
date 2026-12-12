@@ -8,16 +8,15 @@ A high-performance vector similarity search engine being developed from scratch 
 
 Vector search finds the most relevant items in a dataset by comparing numerical representations (embeddings). As datasets grow, sequential similarity calculations become expensive. This project distributes the workload across CPU threads and evaluates the performance and correctness of different parallel search strategies.
 
-## Planned Features
+## Features
 
 - Serial exhaustive vector similarity search as a reference implementation.
 - Parallel search using OpenMP.
 - Cosine similarity and exact top-K retrieval.
 - Shared and thread-local top-K result structures.
 - Static and dynamic workload scheduling.
-- Synthetic datasets and real text embeddings.
+- Seeded synthetic vectors and TF-IDF document search.
 - Correctness testing, performance benchmarking, and scalability analysis.
-- Optional interactive semantic search and benchmarking dashboard.
 
 ## Architecture
 
@@ -55,21 +54,21 @@ All strategies use cosine similarity and break score ties by ascending row ID. T
 | OpenMP | Shared-memory parallel processing |
 | CMake | Build configuration |
 | Python | Dataset preparation and visualization |
-| Sentence Transformers | Optional real-world text embeddings |
-| NumPy / Matplotlib | Data processing and benchmark plots |
+| scikit-learn | Optional TF-IDF text vectorization |
+| Matplotlib | Benchmark plots |
 
-## Proposed Repository Structure
+## Repository Structure
 
 ```text
 .
 ├── src/                 # Serial and parallel search implementations
 ├── include/             # C++ headers
+├── benchmarks/          # Timed comparison of all search strategies
+├── docs/                # Architecture, algorithms, and benchmark methodology
 ├── scripts/             # Dataset generation and plotting
 ├── datasets/            # Input dataset format and generated vectors
 ├── tests/               # Correctness and boundary tests
 ├── results/             # Benchmark outputs and plots
-├── report/              # Academic project report
-├── frontend/            # Optional demonstration interface
 ├── CMakeLists.txt
 ├── README.md
 └── .gitignore
@@ -102,6 +101,8 @@ python3 scripts/generate_dataset.py datasets/generated/demo --rows 1000 --dimens
 ```
 
 The program prints `id,score` rows in ranked order. Use `shared` for the shared heap, `local` for thread-local heaps, and `serial` for the default baseline. Multi-config Windows builds put the executable under `build/Release/`. See [Dataset files](datasets/README.md) for the input format.
+
+The same CLI can search text converted to TF-IDF vectors. The text demo includes a document file and a query. [Text search demo](datasets/README.md#search-documents)
 
 ## Experimental Design
 
@@ -158,7 +159,7 @@ Planned test cases include:
 - [x] Implement thread-local top-K OpenMP search.
 - [x] Add automated correctness tests.
 - [ ] Benchmark and compare parallel strategies.
-- [ ] Integrate real-world text embeddings.
+- [x] Add a text-to-vector workflow and document search demo.
 - [ ] Generate performance plots and document findings.
 - [ ] Build an optional demonstration dashboard.
 
@@ -172,6 +173,7 @@ The final submission will include serial and parallel source code, build and run
 
 - [OpenMP](https://www.openmp.org/)
 - [CMake](https://cmake.org/)
-- [Sentence Transformers](https://www.sbert.net/)
+- [scikit-learn](https://scikit-learn.org/)
+- [Matplotlib](https://matplotlib.org/)
 
 Additional dataset, library, and reused-material credits will be added as the project develops.
