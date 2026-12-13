@@ -44,7 +44,7 @@ flowchart TD
 | Shared top-K | Multiple threads compute similarity and update a synchronized result structure. | Lower result-storage overhead with potential lock contention. |
 | Thread-local top-K | Each thread maintains its own top-K results, followed by a final merge. | Reduces synchronization at the cost of local storage and a merge. |
 
-All strategies use cosine similarity and break score ties by ascending row ID. The dataset caches vector norms so each query can reuse them. [Scheduling, memory, and input rules](docs/algorithms.md)
+All strategies use cosine similarity and break score ties by ascending row ID. The dataset caches vector norms so each query can reuse them. [OpenMP search implementation](src/search/parallel_search.cpp)
 
 ## Tech Stack
 
@@ -64,7 +64,6 @@ All strategies use cosine similarity and break score ties by ascending row ID. T
 ├── src/                 # Serial and parallel search implementations
 ├── include/             # C++ headers
 ├── benchmarks/          # Timed comparison of all search strategies
-├── docs/                # Architecture, algorithms, and benchmark methodology
 ├── scripts/             # Dataset generation and plotting
 ├── datasets/            # Input dataset format and generated vectors
 ├── tests/               # Correctness and boundary tests
@@ -126,9 +125,9 @@ Each configuration uses the same saved passage vectors, query vectors, and Relea
 
 ### Benchmark Results
 
-On the saved WikiText-2 index, median search time was **239.31 ms** for serial search and **60.94 ms** for the fastest four-thread OpenMP configuration, a **3.93× speedup**. All 180 timed searches matched the serial top-three ranking. [WikiText-2 benchmark results](docs/benchmarking.md#wikitext-2-results)
+On the saved WikiText-2 index, median search time was **239.31 ms** for serial search and **60.94 ms** for the fastest four-thread OpenMP configuration, a **3.93× speedup**. All 180 timed searches matched the serial top-three ranking. [Raw WikiText-2 timings](results/reference/wikitext2-passages.csv)
 
-A separate scaling experiment generated **100,000 and 1,000,000 synthetic vectors** in memory, each with 384 dimensions. [Synthetic benchmark results](docs/benchmarking.md#reference-measurements)
+A separate scaling experiment generated **100,000 and 1,000,000 synthetic vectors** in memory, each with 384 dimensions. [Synthetic timings and chart](results/reference/)
 
 ## Correctness Testing
 

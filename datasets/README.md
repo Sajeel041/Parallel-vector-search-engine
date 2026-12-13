@@ -26,6 +26,6 @@ The default query index is `embedings/wikitext2/`. Use `--top-k` to change the r
 
 For C++ integration and experiments, `pvs_search` reads headerless CSV with one vector per row. Each dataset and query row must have the same number of coordinates. IDs start at zero and follow file order. The C++ CLI accepts `--batch` before the dataset path to read multiple numeric queries and returns `query_id,id,score`.
 
-The synthetic generator remains available for controlled experiments. [Benchmark methodology](../docs/benchmarking.md)
+The synthetic generator remains available for controlled experiments. [Synthetic dataset generator](../scripts/generate_dataset.py) · [Benchmark runner](../benchmarks/benchmark_comparison.cpp)
 
 With scikit-learn installed, run `python3 tests/test_text_search.py build/pvs_search` to verify the saved-index workflow with temporary test inputs.
