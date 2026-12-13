@@ -13,6 +13,9 @@ from chunk_documents import passages
 from generate_embeddings import NGRAM_RANGE, csv_rows, fit_documents, read_documents, write_vectors
 
 
+DEFAULT_INDEX = Path("embedings/wikitext2")
+
+
 def positive_int(value):
     number = int(value)
     if number <= 0:
@@ -213,7 +216,8 @@ def main():
     build.set_defaults(run=build_index)
 
     search = commands.add_parser("search", help="run queries against a saved index")
-    search.add_argument("index", type=Path)
+    search.add_argument("index", type=Path, nargs="?", default=DEFAULT_INDEX,
+                        help=f"saved index directory (default: {DEFAULT_INDEX.as_posix()})")
     queries = search.add_mutually_exclusive_group(required=True)
     queries.add_argument("--query", action="append", help="query text (repeat to search a batch)")
     queries.add_argument("--queries", type=Path, help="UTF-8 file with one query per line")

@@ -9,7 +9,6 @@ from tempfile import TemporaryDirectory
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "datasets" / "sample"
 SEARCH = ROOT / "scripts" / "search_documents.py"
 GENERATE = ROOT / "scripts" / "generate_embeddings.py"
 
@@ -37,24 +36,31 @@ def run(*command):
 def test_saved_index(engine):
     with TemporaryDirectory() as work:
         directory = Path(work)
+        documents = [
+            "Telescope mirrors collect faint moonlight.",
+            "Saturn rings contain ice and dust.",
+            "A spacecraft probe enters Jupiter orbit.",
+        ]
+        first = "telescope mirrors collect light"
+        second = "spacecraft probe orbit"
+        unknown = "zzzxxyyqq"
         source = directory / "source documents.txt"
-        source.write_bytes((DEMO / "documents.txt").read_bytes())
+        source.write_text("\n".join(documents) + "\n", encoding="utf-8")
+        single_query = directory / "query.txt"
+        single_query.write_text(first + "\n", encoding="utf-8")
         index = directory / "saved index"
         run(sys.executable, SEARCH, "build", source, index)
-        source.unlink()
 
         original = directory / "one shot"
-        run(sys.executable, GENERATE, DEMO / "documents.txt", DEMO / "query.txt", original)
+        run(sys.executable, GENERATE, source, single_query, original)
+        source.unlink()
         assert (index / "dataset.csv").read_bytes() == (original / "dataset.csv").read_bytes()
         baseline = run(engine, original / "dataset.csv", original / "query.csv", "3")
         best = next(csv.DictReader(baseline.splitlines()))
         exported = directory / "exported-query.csv"
-        run(sys.executable, SEARCH, "embed-queries", index, DEMO / "query.txt", exported)
+        run(sys.executable, SEARCH, "embed-queries", index, single_query, exported)
         assert exported.read_bytes() == (original / "query.csv").read_bytes()
 
-        first = (DEMO / "query.txt").read_text(encoding="utf-8").strip()
-        second = "benchmark speedup median serial runtime"
-        unknown = "zzzxxyyqq"
         queries = directory / "queries.txt"
         queries.write_text(f"{first}\n{unknown}\n{second}\n", encoding="utf-8")
         common = (sys.executable, SEARCH, "search", index, "--engine", engine)
@@ -64,9 +70,9 @@ def test_saved_index(engine):
         assert results == parallel
         sections = results.splitlines()
         assert sections[1].startswith(f"  [{best['id']}] {float(best['score']):.6f}  ")
-        assert sections[1].endswith((DEMO / "documents.txt").read_text(encoding="utf-8").splitlines()[2])
+        assert sections[1].endswith(documents[0])
         assert sections[sections.index(unknown) + 1] == "  No matching terms"
-        assert sections[sections.index(second) + 1].startswith("  [5] ")
+        assert sections[sections.index(second) + 1].startswith("  [2] ")
 
 
 def test_directory_vectors(engine):

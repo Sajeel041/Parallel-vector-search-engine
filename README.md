@@ -92,17 +92,13 @@ ctest --test-dir build -C Release --output-on-failure
 
 The reference build uses GCC 13 on Ubuntu under WSL2. With older CTest versions, run `ctest -C Release --output-on-failure` from inside `build`.
 
-### Run a search
+### Search the WikiText-2 passages
 
 ```bash
-python3 scripts/generate_dataset.py datasets/generated/demo --rows 1000 --dimensions 16
-./build/pvs_search datasets/generated/demo/dataset.csv datasets/generated/demo/query.csv 5
-./build/pvs_search datasets/generated/demo/dataset.csv datasets/generated/demo/query.csv 5 local 4 dynamic
+python3 scripts/search_documents.py search --query "Which spacecraft explored Jupiter and its moons?" --strategy local --threads 4
 ```
 
-The program prints `id,score` rows in ranked order. Use `shared` for the shared heap, `local` for thread-local heaps, and `serial` for the default baseline. Multi-config Windows builds put the executable under `build/Release/`. See [Dataset files](datasets/README.md) for the input format.
-
-The text tool builds a reusable TF-IDF index for whole documents or section-aware passages. It searches the saved index with the same C++ engine and displays the matching text and cosine score. [Search WikiText-2 passages](datasets/README.md#search-passages-from-wikitext-2-raw)
+Search uses the saved index in `embedings/wikitext2/` by default and displays the top three passages and their cosine scores. For a multi-config Windows build, pass `--engine build/Release/pvs_search.exe`. [Index setup and query options](datasets/README.md#search-passages-from-wikitext-2-raw)
 
 ## Experimental Design
 
