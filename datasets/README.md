@@ -12,12 +12,18 @@ Keep large generated files under `datasets/generated/` to exclude them from Git.
 
 ## Search documents
 
-`scripts/generate_embeddings.py` fits a TF-IDF vocabulary on a UTF-8 document file with one document per line. It embeds the single query line in the same vocabulary and writes the vectors in the same CSV format. Search result ID 0 maps to line 1 of the document file, ID 1 to line 2, and so on.
+The text tool takes a UTF-8 file with one nonempty document per line. Build a saved TF-IDF index once, then search it from any number of command invocations. Each index contains the fitted vocabulary and term weights in `model.json`, a copy of the document text in `documents.txt`, and the document coordinates in `dataset.csv`.
 
 ```bash
 python3 -m pip install scikit-learn
-python3 scripts/generate_embeddings.py datasets/sample/documents.txt datasets/sample/query.txt datasets/generated/text-demo
-./build/pvs_search datasets/generated/text-demo/dataset.csv datasets/generated/text-demo/query.csv 3 local 4
+python3 scripts/search_documents.py build datasets/sample/documents.txt datasets/generated/text-index
+python3 scripts/search_documents.py search datasets/generated/text-index --query "thread-local heap per worker"
 ```
 
-TF-IDF ranks by weighted term overlap. You can also export dense vectors from a separate embedding model to the same CSV format.
+To run a batch, repeat `--query` or pass `--queries path/to/queries.txt` with one query per line. For a parallel search, add `--strategy local --threads 4`. The engine loads the saved vectors once per batch. Use `--engine` to point to a different build, such as `build/Release/pvs_search.exe` for a multi-config build.
+
+Search prints up to `--top-k` matches per query with their score and document text. TF-IDF ranks by weighted term overlap, so a query with no terms in the saved vocabulary reports no matches. IDs are zero-based and follow document order. Build into a new directory when the corpus changes.
+
+The original `scripts/generate_embeddings.py` command produces a standalone dataset CSV and single query CSV. You can also export dense vectors from a separate embedding model to the same CSV format. The C++ CLI accepts `--batch` before the dataset path to read one numeric query per line and returns `query_id,id,score`.
+
+With scikit-learn installed, run `python3 tests/test_text_search.py build/pvs_search` to verify the saved-index workflow against the single-query reference.

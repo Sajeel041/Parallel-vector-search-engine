@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -15,8 +16,9 @@
 namespace {
 
 constexpr auto usage =
-    "Usage: pvs_search DATASET.csv QUERY.csv K [serial | shared THREADS [static|dynamic]"
-    " | local THREADS [static|dynamic]]\n";
+    "Usage: pvs_search [--batch] DATASET.csv QUERY.csv K [serial | shared THREADS [static|dynamic]"
+    " | local THREADS [static|dynamic]]\n"
+    "In batch mode, pass one query per row or use - to read query rows from stdin.\n";
 
 template <typename Integer>
 Integer parse_count(std::string_view text, const char* name)
@@ -49,6 +51,12 @@ int main(int argc, char* argv[])
     {
         std::cout << usage;
         return 0;
+    }
+    const bool batch = argc > 1 && std::string_view(argv[1]) == "--batch";
+    if (batch)
+    {
+        --argc;
+        ++argv;
     }
     if (argc < 4 || argc > 7)
     {
@@ -94,19 +102,42 @@ int main(int argc, char* argv[])
             options.schedule = schedule == "static" ? pvs::Schedule::Static : pvs::Schedule::Dynamic;
         }
 
-        auto query_file = open_input(argv[2]);
-        const auto query = pvs::read_query_csv(query_file);
-        auto dataset_file = open_input(argv[1]);
-        const auto dataset = pvs::read_dataset_csv(dataset_file, query.size());
-        const auto results = strategy == "serial"
-            ? pvs::serial_search(dataset, query, k)
-            : pvs::parallel_search(dataset, query, k, options);
-
-        std::cout << "id,score\n" << std::setprecision(std::numeric_limits<double>::max_digits10);
-        for (const auto& result : results)
+        std::ifstream query_file;
+        std::istream* query_stream = &std::cin;
+        if (!batch || std::string_view(argv[2]) != "-")
         {
-            std::cout << result.id << ',' << result.score << '\n';
+            query_file = open_input(argv[2]);
+            query_stream = &query_file;
         }
+        auto query = batch
+            ? pvs::read_query_row_csv(*query_stream)
+            : std::optional<pvs::Vector>(pvs::read_query_csv(*query_stream));
+        if (!query)
+        {
+            throw std::invalid_argument("Query batch must contain at least one row");
+        }
+        auto dataset_file = open_input(argv[1]);
+        const auto dataset = pvs::read_dataset_csv(dataset_file, query->size());
+
+        std::cout << (batch ? "query_id,id,score\n" : "id,score\n")
+                  << std::setprecision(std::numeric_limits<double>::max_digits10);
+        std::size_t query_id = 0;
+        do
+        {
+            const auto results = strategy == "serial"
+                ? pvs::serial_search(dataset, *query, k)
+                : pvs::parallel_search(dataset, *query, k, options);
+            for (const auto& result : results)
+            {
+                if (batch)
+                {
+                    std::cout << query_id << ',';
+                }
+                std::cout << result.id << ',' << result.score << '\n';
+            }
+            ++query_id;
+        }
+        while (batch && (query = pvs::read_query_row_csv(*query_stream)));
     }
     catch (const std::exception& error)
     {

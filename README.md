@@ -102,7 +102,7 @@ python3 scripts/generate_dataset.py datasets/generated/demo --rows 1000 --dimens
 
 The program prints `id,score` rows in ranked order. Use `shared` for the shared heap, `local` for thread-local heaps, and `serial` for the default baseline. Multi-config Windows builds put the executable under `build/Release/`. See [Dataset files](datasets/README.md) for the input format.
 
-The same CLI can search text converted to TF-IDF vectors. The text demo includes a document file and a query. [Text search demo](datasets/README.md#search-documents)
+The text tool builds a reusable TF-IDF index from one document per line. It searches the saved index with the same C++ engine and displays the matching document text and cosine score. [Build and search a text index](datasets/README.md#search-documents)
 
 ## Experimental Design
 

@@ -6,6 +6,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace pvs {
@@ -38,19 +39,33 @@ std::vector<float> parse_row(const std::string& line, const std::string& locatio
 
 } // namespace
 
-Vector read_query_csv(std::istream& input)
+std::optional<Vector> read_query_row_csv(std::istream& input)
 {
     std::string line;
-    if (!std::getline(input, line))
+    if (std::getline(input, line))
+    {
+        return Vector(parse_row(line, "Query row"));
+    }
+    if (input.eof() && !input.bad())
+    {
+        return std::nullopt;
+    }
+    throw std::runtime_error("Could not read the query row");
+}
+
+Vector read_query_csv(std::istream& input)
+{
+    auto query = read_query_row_csv(input);
+    if (!query)
     {
         throw std::runtime_error("Could not read the query row");
     }
-    const Vector query(parse_row(line, "Query row"));
+    std::string line;
     if (std::getline(input, line) || !input.eof() || input.bad())
     {
         throw std::runtime_error("Query CSV must contain exactly one row");
     }
-    return query;
+    return std::move(*query);
 }
 
 Dataset read_dataset_csv(std::istream& input, std::size_t dimensions)
