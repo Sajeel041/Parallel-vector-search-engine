@@ -100,19 +100,21 @@ python3 scripts/search_documents.py search --query "Which spacecraft explored Ju
 
 Search uses the saved index in `embedings/wikitext2/` by default and displays the top three passages and their cosine scores. For a multi-config Windows build, pass `--engine build/Release/pvs_search.exe`. [Index setup and query options](datasets/README.md#search-passages-from-wikitext-2-raw)
 
-## Experimental Design
+## WikiText-2 Benchmark Design
 
 | Parameter | Measured configuration |
 | --- | --- |
-| Dataset sizes | 100,000 and 1,000,000 vectors |
-| Vector dimensions | 384 |
+| Source corpus | 600 WikiText-2 Raw training articles |
+| Saved index | 15,805 passage vectors in `embedings/wikitext2/` |
+| Vector dimensions | 8,192 TF-IDF features |
+| Queries | 4 text queries embedded with the saved vocabulary |
 | Worker configurations | 1 thread for serial search and 2 or 4 for OpenMP |
-| Top-K | 5, 10, and 20 |
-| Repetitions | 5 per configuration |
+| Top-K | 3 passages |
+| Repetitions | 5 per query and configuration |
 | Similarity metric | Cosine similarity |
 | Scheduling | Static and dynamic |
 
-Each configuration uses the same inputs and Release build. Timings include scoring, synchronization, and result merging. Input generation and correctness checks occur outside the timed interval.
+Each configuration uses the same saved passage vectors, query vectors, and Release build. Timings include scoring, synchronization, and result merging. Index creation, CSV loading, and correctness checks occur outside the timed interval.
 
 ### Performance Metrics
 
@@ -124,7 +126,9 @@ Each configuration uses the same inputs and Release build. Timings include scori
 
 ### Benchmark Results
 
-With K = 10 and four threads, thread-local search delivered a **3.07× speedup** over serial search on 100,000 vectors and a **2.82× speedup** on 1,000,000 vectors. [Benchmark methods and results](docs/benchmarking.md)
+On the saved WikiText-2 index, median search time was **239.31 ms** for serial search and **60.94 ms** for the fastest four-thread OpenMP configuration, a **3.93× speedup**. All 180 timed searches matched the serial top-three ranking. [WikiText-2 benchmark results](docs/benchmarking.md#wikitext-2-results)
+
+A separate scaling experiment generated **100,000 and 1,000,000 synthetic vectors** in memory, each with 384 dimensions. [Synthetic benchmark results](docs/benchmarking.md#reference-measurements)
 
 ## Correctness Testing
 
