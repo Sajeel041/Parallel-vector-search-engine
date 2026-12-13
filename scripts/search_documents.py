@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from textwrap import shorten
 
+from chunk_documents import passages
 from generate_embeddings import NGRAM_RANGE, csv_rows, fit_documents, read_documents, write_vectors
 
 
@@ -19,29 +20,64 @@ def positive_int(value):
     return number
 
 
-def read_corpus(source):
+def read_corpus(source, chunk_words, overlap_words):
     if not source.is_dir():
-        return read_documents(source), None
+        if chunk_words:
+            raise ValueError("passage indexing requires a directory with one file per document")
+        return read_documents(source), None, None, None
 
     paths = sorted(path for path in source.glob("*.txt") if path.is_file())
     if not paths:
         raise ValueError("document directory must contain at least one .txt file")
 
     documents = []
+    names = []
+    locations = []
+    indexing_text = []
     for path in paths:
-        document = " ".join(path.read_text(encoding="utf-8-sig").split())
-        if not document:
+        text = path.read_text(encoding="utf-8-sig").strip()
+        if not text:
             raise ValueError(f"document is empty: {path}")
-        documents.append(document)
-    return documents, [path.name for path in paths]
+        if not chunk_words:
+            documents.append(" ".join(text.split()))
+            names.append(path.name)
+            continue
+
+        first_line, _, remaining = text.partition("\n")
+        title = path.stem
+        if first_line.startswith("# "):
+            title = first_line[2:].strip()
+            text = remaining
+        for number, (section, body) in enumerate(passages(text, chunk_words, overlap_words), start=1):
+            documents.append(body)
+            indexing_text.append(f"{title} {section} {body}")
+            locations.append({
+                "source": path.name, "title": title, "section": section, "passage": number
+            })
+
+    if chunk_words:
+        if not locations:
+            raise ValueError("document directory has no text passages")
+        return documents, None, locations, indexing_text
+    return documents, names, None, None
 
 
 def build_index(args):
     if args.index.exists():
         raise ValueError(f"index directory already exists: {args.index}")
 
-    documents, names = read_corpus(args.documents)
-    vectorizer, dataset = fit_documents(documents, args.max_features)
+    overlap = args.overlap_words
+    if args.chunk_words:
+        if overlap is None:
+            overlap = min(30, args.chunk_words // 6)
+        if not 0 <= overlap < args.chunk_words:
+            raise ValueError("--overlap-words must be nonnegative and smaller than --chunk-words")
+    elif overlap is not None:
+        raise ValueError("--overlap-words requires --chunk-words")
+    documents, names, locations, indexing_text = read_corpus(
+        args.documents, args.chunk_words, overlap
+    )
+    vectorizer, dataset = fit_documents(indexing_text or documents, args.max_features)
     model = {
         "version": 1,
         "vocabulary": {term: int(index) for term, index in vectorizer.vocabulary_.items()},
@@ -49,6 +85,8 @@ def build_index(args):
     }
     if names is not None:
         model["document_names"] = names
+    if locations is not None:
+        model["passages"] = locations
     args.index.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=args.index.parent, prefix=".text-index-") as staging:
         stage = Path(staging)
@@ -56,7 +94,8 @@ def build_index(args):
         (stage / "documents.txt").write_text("\n".join(documents) + "\n", encoding="utf-8")
         (stage / "model.json").write_text(json.dumps(model) + "\n", encoding="utf-8")
         stage.rename(args.index)
-    print(f"Indexed {len(documents)} documents with {dataset.shape[1]} features in {args.index}")
+    unit = "passages" if locations is not None else "documents"
+    print(f"Indexed {len(documents)} {unit} with {dataset.shape[1]} features in {args.index}")
 
 
 def query_vectors(model, queries):
@@ -115,10 +154,25 @@ def read_stored_vectors(path, matches):
     raise ValueError("the index is missing a returned document vector")
 
 
+def read_queries(path):
+    queries = path.read_text(encoding="utf-8-sig").splitlines()
+    if not queries or any(not query.strip() for query in queries):
+        raise ValueError("query file must contain one nonempty query per line")
+    return queries
+
+
+def embed_queries(args):
+    model = json.loads((args.index / "model.json").read_text(encoding="utf-8"))
+    queries = read_queries(args.queries)
+    vectors = query_vectors(model, queries)
+    for number, terms in enumerate(vectors.getnnz(axis=1), start=1):
+        if terms == 0:
+            raise ValueError(f"query on line {number} has no terms in the index vocabulary")
+    write_vectors(args.output, vectors)
+
+
 def search_index(args):
-    queries = args.query
-    if args.queries:
-        queries = args.queries.read_text(encoding="utf-8-sig").splitlines()
+    queries = read_queries(args.queries) if args.queries else args.query
     if not queries or any(not query.strip() for query in queries):
         raise ValueError("provide at least one query, with no blank lines")
 
@@ -128,11 +182,18 @@ def search_index(args):
     matches = rank_queries(args, queries, vectors, documents)
     stored = read_stored_vectors(args.index / "dataset.csv", matches) if args.show_vectors else {}
     names = model.get("document_names")
+    locations = model.get("passages")
     for query, ranked in zip(queries, matches):
         print(query)
         for document_id, score, document in ranked:
-            label = document if names is None else f"{names[document_id]}  {shorten(document, width=140)}"
+            if locations is not None:
+                location = locations[document_id]
+                label = f"{location['title']} / {location['section']} / passage {location['passage']}"
+            else:
+                label = document if names is None else f"{names[document_id]}  {shorten(document, width=140)}"
             print(f"  [{document_id}] {score:.6f}  {label}")
+            if locations is not None:
+                print(f"    {document}")
             if args.show_vectors:
                 print(f"    vector: {json.dumps(stored[document_id])}")
         if not ranked:
@@ -147,6 +208,8 @@ def main():
     build.add_argument("documents", type=Path, help="UTF-8 file with one document per line or a .txt directory")
     build.add_argument("index", type=Path, help="new directory for the saved index")
     build.add_argument("--max-features", type=positive_int, default=384)
+    build.add_argument("--chunk-words", type=positive_int, help="maximum passage length in words")
+    build.add_argument("--overlap-words", type=int, help="maximum sentence overlap between passages")
     build.set_defaults(run=build_index)
 
     search = commands.add_parser("search", help="run queries against a saved index")
@@ -161,6 +224,12 @@ def main():
     search.add_argument("--threads", type=positive_int, default=4)
     search.add_argument("--schedule", choices=("static", "dynamic"), default="static")
     search.set_defaults(run=search_index)
+
+    embed = commands.add_parser("embed-queries", help="export query vectors in index vocabulary order")
+    embed.add_argument("index", type=Path)
+    embed.add_argument("queries", type=Path, help="UTF-8 file with one query per line")
+    embed.add_argument("output", type=Path, help="new CSV file for the query vectors")
+    embed.set_defaults(run=embed_queries)
 
     args = parser.parse_args()
     try:

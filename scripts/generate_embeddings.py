@@ -28,7 +28,11 @@ def fit_documents(documents, max_features):
 
 def csv_rows(vectors):
     for row in range(vectors.shape[0]):
-        yield [f"{value:.9g}" for value in vectors.getrow(row).toarray().ravel()]
+        coordinates = ["0"] * vectors.shape[1]
+        sparse_row = vectors.getrow(row)
+        for column, value in zip(sparse_row.indices, sparse_row.data):
+            coordinates[column] = f"{value:.9g}"
+        yield coordinates
 
 
 def write_vectors(path, vectors):

@@ -51,3 +51,25 @@ python3 scripts/search_documents.py search datasets/generated/gutenberg-index \
 Change `--query` at runtime to search the same index again. The Python tool creates a query vector using the saved vocabulary and weights. The C++ engine scores the corpus by cosine similarity and keeps the top three using its bounded heap. With `--show-vectors`, the tool reads the returned row IDs from `dataset.csv` and prints their stored coordinates, including any zero-score entries that rank in the top three. A query with zero vocabulary overlap has no cosine score and reports no matches.
 
 `datasets/generated/gutenberg-index/dataset.csv` contains one vector per line. ID `0` is line one. In `model.json`, the `vocabulary` maps each term to its zero-based coordinate.
+
+## Search passages from WikiText-2 Raw
+
+This demo uses the training split of WikiText-2 Raw, a collection sourced from Wikipedia articles. Original article text and derived artifacts are generated locally. The chunked text retains article titles and section labels. The dataset card records the upstream attribution and license. [Salesforce WikiText dataset](https://huggingface.co/datasets/Salesforce/wikitext)
+
+```bash
+python3 -m pip install pyarrow scikit-learn
+mkdir -p datasets/generated/wikitext2
+curl -fL 'https://huggingface.co/datasets/Salesforce/wikitext/resolve/main/wikitext-2-raw-v1/train-00000-of-00001.parquet' -o datasets/generated/wikitext2/train.parquet
+python3 scripts/prepare_wikitext.py datasets/generated/wikitext2/train.parquet datasets/generated/wikitext2/articles
+python3 scripts/search_documents.py build datasets/generated/wikitext2/articles embedings/wikitext2 --chunk-words 180 --overlap-words 30 --max-features 8192
+```
+
+The indexer keeps sections separate and packs whole paragraphs when they fit. For an oversized paragraph, it uses sentence boundaries and falls back to word boundaries for an oversized sentence. It can repeat a complete trailing sentence of up to 30 words in the next passage when there is room. The passage text keeps its original wording. TF-IDF also sees the article title and section heading, which help place the passage in context.
+
+`embedings/wikitext2/dataset.csv` stores one vector per passage. The lines of `documents.txt` and the entries in `model.json` under `passages` use the same row order. The metadata includes the source filename, article title, section, and passage number. Run a query to return the actual passage text and its score.
+
+```bash
+python3 scripts/search_documents.py search embedings/wikitext2 --query "your question here" --strategy local --threads 4 --top-k 3
+```
+
+Add `--show-vectors` to print the stored coordinates for those results. For an existing dataset or application, omit `--chunk-words` when you want one vector per document.

@@ -14,6 +14,20 @@ SEARCH = ROOT / "scripts" / "search_documents.py"
 GENERATE = ROOT / "scripts" / "generate_embeddings.py"
 
 
+def test_wikitext_boundaries():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from prepare_wikitext import articles
+
+    raw = ["", " = Hockey statistics = \n", "", "Table body", " = Position ; GP = \n",
+           "Games played", "", " = = History = = \n", "", "Team history", "",
+           " = Another article = \n", "", "Article body"]
+    assert list(articles(raw)) == [
+        ("Hockey statistics", ["Table body", "= Position ; GP =", "Games played",
+                               "## History", "Team history"]),
+        ("Another article", ["Article body"]),
+    ]
+
+
 def run(*command):
     return subprocess.run(
         command, check=True, capture_output=True, text=True, encoding="utf-8"
@@ -34,6 +48,9 @@ def test_saved_index(engine):
         assert (index / "dataset.csv").read_bytes() == (original / "dataset.csv").read_bytes()
         baseline = run(engine, original / "dataset.csv", original / "query.csv", "3")
         best = next(csv.DictReader(baseline.splitlines()))
+        exported = directory / "exported-query.csv"
+        run(sys.executable, SEARCH, "embed-queries", index, DEMO / "query.txt", exported)
+        assert exported.read_bytes() == (original / "query.csv").read_bytes()
 
         first = (DEMO / "query.txt").read_text(encoding="utf-8").strip()
         second = "benchmark speedup median serial runtime"
@@ -73,8 +90,37 @@ def test_directory_vectors(engine):
             assert returned == [[float(value) for value in row] for row in csv.reader(stored)]
 
 
+def test_passage_index(engine):
+    with TemporaryDirectory() as work:
+        directory = Path(work)
+        documents = directory / "articles"
+        documents.mkdir()
+        (documents / "space.txt").write_text(
+            "# Astronomy\n\n## Planets\n\n"
+            "Mercury has a rocky surface. Mercury moves swiftly.\n\n"
+            "Venus has a thick atmosphere.\n\n"
+            "## Telescopes\n\nA telescope collects reflected light.\n", encoding="utf-8"
+        )
+        index = directory / "index"
+        run(sys.executable, SEARCH, "build", documents, index, "--chunk-words", "10",
+            "--overlap-words", "3")
+        model = json.loads((index / "model.json").read_text(encoding="utf-8"))
+        bodies = (index / "documents.txt").read_text(encoding="utf-8").splitlines()
+        assert len(bodies) == len(model["passages"]) == 3
+        assert all(len(body.split()) <= 10 for body in bodies)
+        assert bodies[1].startswith("Mercury moves swiftly. Venus")
+        assert model["passages"][2]["section"] == "Telescopes"
+
+        output = run(sys.executable, SEARCH, "search", index, "--engine", engine,
+                     "--query", "telescope reflected light", "--top-k", "1").splitlines()
+        assert output[1].endswith("Astronomy / Telescopes / passage 3")
+        assert output[2].strip() == "A telescope collects reflected light."
+
+
 if __name__ == "__main__":
     engine_path = Path(sys.argv[1]).resolve()
+    test_wikitext_boundaries()
     test_saved_index(engine_path)
     test_directory_vectors(engine_path)
-    print("Saved text search matches the single-query reference and returns the stored vectors.")
+    test_passage_index(engine_path)
+    print("Saved text search verified for whole documents and section-aware passages.")

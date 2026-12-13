@@ -1,6 +1,7 @@
 /build/
 /build-*/
 /datasets/generated/
+/embedings/
 /results/generated/
 __pycache__/
 *.exe
