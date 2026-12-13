@@ -30,12 +30,14 @@ def read_timings(paths):
     return timings
 
 
-def plot_experiments(timings, output):
+def plot_experiments(timings, output, title=None):
     if not timings:
         raise ValueError("No benchmark timings found")
     figure, axes = plt.subplots(
         len(timings), 2, squeeze=False, figsize=(11, 3.4 * len(timings)), layout="constrained"
     )
+    if title:
+        figure.suptitle(title)
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow([
         "rows", "dimensions", "k", "seed", "strategy", "schedule",
@@ -71,7 +73,10 @@ def plot_experiments(timings, output):
                                      textcoords="offset points", fontsize=8)
 
         rows, dimensions, k, seed = experiment
-        runtime.set_title(f"{rows:,} rows · {dimensions} dimensions · K = {k} · seed {seed}")
+        configuration = f"{rows:,} rows · {dimensions:,} dimensions · K = {k}"
+        if seed:
+            configuration += f" · seed {seed}"
+        runtime.set_title(configuration)
         runtime.set_ylabel("Median search time (ms)")
         speedup.set_ylabel("Speedup vs. serial (×)")
         runtime.legend(fontsize=8)
@@ -90,9 +95,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv", nargs="+", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--title")
     args = parser.parse_args()
     try:
-        plot_experiments(read_timings(args.csv), args.output)
+        plot_experiments(read_timings(args.csv), args.output, args.title)
     except (KeyError, OSError, ValueError) as error:
         parser.error(str(error))
 
