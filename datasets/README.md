@@ -12,7 +12,7 @@ Keep large generated files under `datasets/generated/` to exclude them from Git.
 
 ## Search documents
 
-The text tool takes a UTF-8 file with one nonempty document per line. Build a saved TF-IDF index once, then search it from any number of command invocations. Each index contains the fitted vocabulary and term weights in `model.json`, a copy of the document text in `documents.txt`, and the document coordinates in `dataset.csv`.
+The text tool takes a UTF-8 file with one nonempty document per line or a directory with one UTF-8 `.txt` file per document. In directory mode, it reads files in filename order and retains the filenames as result labels. Build a saved TF-IDF index once, then search it from any number of command invocations. Each index contains the fitted vocabulary and term weights in `model.json`, a copy of the document text in `documents.txt`, and the document coordinates in `dataset.csv`.
 
 ```bash
 python3 -m pip install scikit-learn
@@ -27,3 +27,27 @@ Search prints up to `--top-k` matches per query with their score and document te
 The original `scripts/generate_embeddings.py` command produces a standalone dataset CSV and single query CSV. You can also export dense vectors from a separate embedding model to the same CSV format. The C++ CLI accepts `--batch` before the dataset path to read one numeric query per line and returns `query_id,id,score`.
 
 With scikit-learn installed, run `python3 tests/test_text_search.py build/pvs_search` to verify the saved-index workflow against the single-query reference.
+
+## Search real documents from Project Gutenberg
+
+The demo uses five historical documents from Project Gutenberg. The preparation script keeps the downloaded originals and extracts the document bodies into separate files.
+
+| Vector row ID | Source |
+| ---: | --- |
+| 0 | [Declaration of Independence](https://www.gutenberg.org/ebooks/1) |
+| 1 | [United States Bill of Rights](https://www.gutenberg.org/ebooks/2) |
+| 2 | [Gettysburg Address](https://www.gutenberg.org/ebooks/4) |
+| 3 | [United States Constitution](https://www.gutenberg.org/ebooks/5) |
+| 4 | [Lincoln's Second Inaugural Address](https://www.gutenberg.org/ebooks/8) |
+
+```bash
+python3 scripts/prepare_gutenberg_demo.py
+python3 scripts/search_documents.py build datasets/generated/gutenberg-documents datasets/generated/gutenberg-index --max-features 4096
+python3 scripts/search_documents.py search datasets/generated/gutenberg-index \
+  --query "freedom of speech and the right of the people to assemble" \
+  --strategy local --threads 4 --top-k 3 --show-vectors
+```
+
+Change `--query` at runtime to search the same index again. The Python tool creates a query vector using the saved vocabulary and weights. The C++ engine scores the corpus by cosine similarity and keeps the top three using its bounded heap. With `--show-vectors`, the tool reads the returned row IDs from `dataset.csv` and prints their stored coordinates, including any zero-score entries that rank in the top three. A query with zero vocabulary overlap has no cosine score and reports no matches.
+
+`datasets/generated/gutenberg-index/dataset.csv` contains one vector per line. ID `0` is line one. In `model.json`, the `vocabulary` maps each term to its zero-based coordinate.

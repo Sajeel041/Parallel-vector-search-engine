@@ -1,6 +1,7 @@
 """Run with python3 tests/test_text_search.py build/pvs_search."""
 
 import csv
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -51,7 +52,29 @@ def test_saved_index(engine):
         assert sections[sections.index(second) + 1].startswith("  [5] ")
 
 
+def test_directory_vectors(engine):
+    with TemporaryDirectory() as work:
+        directory = Path(work)
+        documents = directory / "documents"
+        documents.mkdir()
+        (documents / "03 Fern.txt").write_text("fern frond\n", encoding="utf-8")
+        (documents / "01 Apple.txt").write_text("apple apple\n\nbanana\n", encoding="utf-8")
+        (documents / "02 Banana.txt").write_text("banana leaf\n", encoding="utf-8")
+        index = directory / "index"
+        run(sys.executable, SEARCH, "build", documents, index)
+
+        output = run(sys.executable, SEARCH, "search", index, "--engine", engine,
+                     "--query", "apple", "--top-k", "3", "--show-vectors").splitlines()
+        assert output[1].startswith("  [0] ") and "01 Apple.txt" in output[1]
+        assert output[3].startswith("  [1] 0.000000") and "02 Banana.txt" in output[3]
+        assert output[5].startswith("  [2] 0.000000") and "03 Fern.txt" in output[5]
+        returned = [json.loads(line.split(": ", 1)[1]) for line in output[2::2]]
+        with (index / "dataset.csv").open(newline="", encoding="utf-8") as stored:
+            assert returned == [[float(value) for value in row] for row in csv.reader(stored)]
+
+
 if __name__ == "__main__":
     engine_path = Path(sys.argv[1]).resolve()
     test_saved_index(engine_path)
-    print("Saved text search matches the single-query reference.")
+    test_directory_vectors(engine_path)
+    print("Saved text search matches the single-query reference and returns the stored vectors.")
