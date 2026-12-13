@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -22,7 +23,8 @@ namespace {
 constexpr unsigned int seed = 42;
 constexpr auto usage =
     "Usage: pvs_benchmark ROWS DIMENSIONS K REPETITIONS THREADS [THREADS ...]\n"
-    "       pvs_benchmark --csv DATASET.csv QUERIES.csv K REPETITIONS THREADS [THREADS ...]\n";
+    "       pvs_benchmark --csv [--rankings OUTPUT.csv] DATASET.csv QUERIES.csv"
+    " K REPETITIONS THREADS [THREADS ...]\n";
 
 struct Workload {
     pvs::Dataset dataset;
@@ -126,10 +128,22 @@ int main(int argc, char* argv[])
         return 0;
     }
     const bool from_csv = argc > 1 && std::string_view(argv[1]) == "--csv";
+    const char* rankings_path = nullptr;
     if (from_csv)
     {
         --argc;
         ++argv;
+        if (argc > 1 && std::string_view(argv[1]) == "--rankings")
+        {
+            if (argc < 8)
+            {
+                std::cerr << usage;
+                return 2;
+            }
+            rankings_path = argv[2];
+            argc -= 2;
+            argv += 2;
+        }
     }
     if (argc < 6)
     {
@@ -166,6 +180,17 @@ int main(int argc, char* argv[])
                                 positive_integer<std::size_t>(argv[2], "DIMENSIONS"));
         const auto& dataset = workload.dataset;
 
+        std::ofstream rankings;
+        if (rankings_path)
+        {
+            rankings.open(rankings_path);
+            if (!rankings)
+            {
+                throw std::runtime_error("Could not open the rankings output");
+            }
+            rankings << "query_id,id,score\n"
+                     << std::setprecision(std::numeric_limits<double>::max_digits10);
+        }
         std::cout << "rows,dimensions,k,seed,strategy,schedule,threads_requested,threads_used,trial,elapsed_ms"
                   << (from_csv ? ",query_id\n" : "\n")
                   << std::fixed << std::setprecision(6);
@@ -176,6 +201,13 @@ int main(int argc, char* argv[])
             for (std::size_t index = 1; index < cases.size(); ++index)
             {
                 verify(expected, pvs::parallel_search(dataset, query, k, cases[index].options));
+            }
+            if (rankings_path)
+            {
+                for (const auto& hit : expected)
+                {
+                    rankings << query_id << ',' << hit.id << ',' << hit.score << '\n';
+                }
             }
             for (std::size_t trial = 0; trial < repetitions; ++trial)
             {
@@ -200,6 +232,14 @@ int main(int argc, char* argv[])
                     }
                     std::cout << '\n';
                 }
+            }
+        }
+        if (rankings_path)
+        {
+            rankings.close();
+            if (!rankings)
+            {
+                throw std::runtime_error("Could not write the rankings output");
             }
         }
     }

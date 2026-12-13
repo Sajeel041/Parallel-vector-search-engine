@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from textwrap import shorten
+from uuid import uuid4
 
 from chunk_documents import passages
 from generate_embeddings import NGRAM_RANGE, csv_rows, fit_documents, read_documents, write_vectors
@@ -112,25 +113,66 @@ def query_vectors(model, queries):
     return normalize(weighted, copy=False)
 
 
+def run_engine(command, **kwargs):
+    result = subprocess.run(command, capture_output=True, text=True, **kwargs)
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or f"{Path(command[0]).name} exited with {result.returncode}")
+    return result.stdout
+
+
+def benchmark_queries(args, vectors):
+    try:
+        from plot_results import plot_experiments, read_timings
+    except ImportError as error:
+        raise ValueError("install Matplotlib with python -m pip install matplotlib") from error
+
+    output = args.results_dir.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    report = output / f"query-k{args.top_k}-{uuid4().hex[:10]}"
+    with TemporaryDirectory(dir=output, prefix=".benchmark-") as work:
+        stage = Path(work)
+        queries_path = stage / "queries.csv"
+        rankings_path = stage / "rankings.csv"
+        write_vectors(queries_path, vectors)
+        command = [
+            str(args.benchmark_engine.resolve()), "--csv", "--rankings", str(rankings_path),
+            str((args.index / "dataset.csv").resolve()), str(queries_path),
+            str(args.top_k), str(args.repetitions), str(args.threads),
+        ]
+        timing_csv = stage / "timings.csv"
+        timing_csv.write_text(run_engine(command), encoding="utf-8")
+        rankings = rankings_path.read_text(encoding="utf-8")
+        with (stage / "summary.csv").open("w", encoding="utf-8", newline="") as summary:
+            title = f"Query benchmark · batch size {vectors.shape[0]}"
+            plot_experiments(read_timings([timing_csv]), stage / "comparison.png", title, summary=summary)
+        queries_path.unlink()
+        rankings_path.unlink()
+        stage.rename(report)
+    return rankings, report
+
+
 def rank_queries(args, queries, vectors, documents):
     matches = [[] for _ in queries]
     valid_queries = [i for i, count in enumerate(vectors.getnnz(axis=1)) if count > 0]
     if not valid_queries:
-        return matches
+        return matches, None
 
-    rows = io.StringIO()
-    csv.writer(rows).writerows(csv_rows(vectors[valid_queries]))
-    command = [
-        str(args.engine.resolve()), "--batch", str((args.index / "dataset.csv").resolve()), "-",
-        str(args.top_k), args.strategy,
-    ]
-    if args.strategy != "serial":
-        command.extend([str(args.threads), args.schedule])
-    result = subprocess.run(command, input=rows.getvalue(), capture_output=True, text=True)
-    if result.returncode:
-        raise ValueError(result.stderr.strip() or f"pvs_search exited with {result.returncode}")
+    selected = vectors[valid_queries]
+    report = None
+    if args.benchmark:
+        rankings, report = benchmark_queries(args, selected)
+    else:
+        rows = io.StringIO()
+        csv.writer(rows).writerows(csv_rows(selected))
+        command = [
+            str(args.engine.resolve()), "--batch", str((args.index / "dataset.csv").resolve()), "-",
+            str(args.top_k), args.strategy,
+        ]
+        if args.strategy != "serial":
+            command.extend([str(args.threads), args.schedule])
+        rankings = run_engine(command, input=rows.getvalue())
 
-    reader = csv.DictReader(io.StringIO(result.stdout))
+    reader = csv.DictReader(io.StringIO(rankings))
     if reader.fieldnames != ["query_id", "id", "score"]:
         raise ValueError("unexpected search output. Rebuild pvs_search with batch support")
     for row in reader:
@@ -139,7 +181,7 @@ def rank_queries(args, queries, vectors, documents):
             document_id = int(row["id"])
             query_id = valid_queries[int(row["query_id"])]
             matches[query_id].append((document_id, score, documents[document_id]))
-    return matches
+    return matches, report
 
 
 def read_stored_vectors(path, matches):
@@ -182,7 +224,7 @@ def search_index(args):
     documents = read_documents(args.index / "documents.txt")
     model = json.loads((args.index / "model.json").read_text(encoding="utf-8"))
     vectors = query_vectors(model, queries)
-    matches = rank_queries(args, queries, vectors, documents)
+    matches, report = rank_queries(args, queries, vectors, documents)
     stored = read_stored_vectors(args.index / "dataset.csv", matches) if args.show_vectors else {}
     names = model.get("document_names")
     locations = model.get("passages")
@@ -201,6 +243,10 @@ def search_index(args):
                 print(f"    vector: {json.dumps(stored[document_id])}")
         if not ranked:
             print("  No matching terms")
+    if report is not None:
+        print(f"Saved benchmark chart and CSV files in {report}")
+    elif args.benchmark:
+        print("Benchmark requires a query with at least one term in the index vocabulary.")
 
 
 def main():
@@ -227,6 +273,10 @@ def main():
     search.add_argument("--strategy", choices=("serial", "local", "shared"), default="serial")
     search.add_argument("--threads", type=positive_int, default=4)
     search.add_argument("--schedule", choices=("static", "dynamic"), default="static")
+    search.add_argument("--benchmark", action="store_true", help="compare serial and OpenMP search and save a chart")
+    search.add_argument("--benchmark-engine", type=Path, default=Path("build/benchmarks/pvs_benchmark"))
+    search.add_argument("--repetitions", type=positive_int, default=5, help="timed runs per benchmark configuration")
+    search.add_argument("--results-dir", type=Path, default=Path("results/generated"))
     search.set_defaults(run=search_index)
 
     embed = commands.add_parser("embed-queries", help="export query vectors in index vocabulary order")

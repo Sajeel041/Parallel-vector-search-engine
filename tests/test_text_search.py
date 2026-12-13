@@ -123,10 +123,42 @@ def test_passage_index(engine):
         assert output[2].strip() == "A telescope collects reflected light."
 
 
+def test_query_benchmark(engine, benchmark):
+    with TemporaryDirectory() as work:
+        directory = Path(work)
+        source = directory / "source.txt"
+        source.write_text("Jupiter has moons\nJupiter has rings\nJupiter is a giant planet\n", encoding="utf-8")
+        index = directory / "index"
+        run(sys.executable, SEARCH, "build", source, index)
+        reports = directory / "reports"
+        common = (sys.executable, SEARCH, "search", index, "--query", "Jupiter")
+
+        for k in (1, 3):
+            reference = run(*common, "--top-k", str(k), "--engine", engine)
+            result = run(*common, "--top-k", str(k), "--benchmark", "--threads", "2",
+                         "--repetitions", "2", "--benchmark-engine", benchmark, "--results-dir", reports)
+            ranked, _, report_path = result.partition("Saved benchmark chart and CSV files in ")
+            assert ranked == reference
+            assert sum(line.startswith("  [") for line in ranked.splitlines()) == k
+            report = Path(report_path.strip())
+            assert report.parent == reports.resolve()
+            assert (report / "comparison.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+            assert (report / "summary.csv").is_file()
+            with (report / "timings.csv").open(newline="", encoding="utf-8") as source_csv:
+                trials = list(csv.DictReader(source_csv))
+            assert len(trials) == 10
+            assert {row["k"] for row in trials} == {str(k)}
+            assert {row["strategy"] for row in trials} == {"serial", "shared", "local"}
+
+        assert len(list(reports.iterdir())) == 2
+
+
 if __name__ == "__main__":
     engine_path = Path(sys.argv[1]).resolve()
     test_wikitext_boundaries()
     test_saved_index(engine_path)
     test_directory_vectors(engine_path)
     test_passage_index(engine_path)
+    if len(sys.argv) > 2:
+        test_query_benchmark(engine_path, Path(sys.argv[2]).resolve())
     print("Saved text search verified for whole documents and section-aware passages.")

@@ -22,6 +22,19 @@ python3 scripts/search_documents.py search --query "your question here" --strate
 
 The default query index is `embedings/wikitext2/`. Use `--top-k` to change the result count from three, and add `--show-vectors` to print the stored coordinates. Repeat `--query` or pass `--queries path/to/queries.txt` to load the index once for several queries. Use `--engine` to point to a different executable, such as `build/Release/pvs_search.exe` for a multi-config Windows build.
 
+### Benchmark a query
+
+With Matplotlib installed and `pvs_benchmark` built, add `--benchmark` to a text query. Choose K at runtime with `--top-k`.
+
+```bash
+python3 -m pip install matplotlib
+python3 scripts/search_documents.py search --query "Which spacecraft explored Jupiter?" --top-k 5 --benchmark --threads 4
+```
+
+The benchmark uses the same query vectors, saved index, and K for every configuration. It compares serial search, the shared heap, and thread-local heaps with both OpenMP schedules. The dataset loads once and the runner checks each timed ranking against the serial result. The terminal prints that ranking alongside the report location. Timings cover search and result selection after loading, with five repetitions per configuration by default.
+
+Every benchmark run that has a valid query saves `comparison.png`, `timings.csv`, and `summary.csv` in a new folder under `results/generated/`. Use `--repetitions` or `--results-dir` to change those defaults. With a multi-config Windows build, pass `--benchmark-engine build/benchmarks/Release/pvs_benchmark.exe`.
+
 ## Numeric CSV inputs
 
 For C++ integration and experiments, `pvs_search` reads headerless CSV with one vector per row. Each dataset and query row must have the same number of coordinates. IDs start at zero and follow file order. The C++ CLI accepts `--batch` before the dataset path to read multiple numeric queries and returns `query_id,id,score`.
@@ -29,3 +42,4 @@ For C++ integration and experiments, `pvs_search` reads headerless CSV with one 
 The synthetic generator remains available for controlled experiments. [Synthetic dataset generator](../scripts/generate_dataset.py) · [Benchmark runner](../benchmarks/benchmark_comparison.cpp)
 
 With scikit-learn installed, run `python3 tests/test_text_search.py build/pvs_search` to verify the saved-index workflow with temporary test inputs.
+With Matplotlib installed, append `build/benchmarks/pvs_benchmark` to that test command to verify query benchmarking and chart generation at different K values.

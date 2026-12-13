@@ -11,6 +11,9 @@ from pathlib import Path
 from matplotlib import pyplot as plt
 
 
+COLORS = {"serial": "0.4", "local": "#176b6f", "shared": "#a34d24"}
+
+
 def read_timings(paths):
     timings = defaultdict(lambda: defaultdict(list))
     for path in paths:
@@ -30,7 +33,27 @@ def read_timings(paths):
     return timings
 
 
-def plot_experiments(timings, output, title=None):
+def plot_single_team(runtime, speedup, medians, serial):
+    ordered = sorted(medians, key=lambda config: (config[0] != "serial", config))
+    labels = [
+        "Serial" if strategy == "serial" else f"{strategy.capitalize()}, {schedule} ({used} threads)"
+        for strategy, schedule, _, used in ordered
+    ]
+    times = [medians[config] for config in ordered]
+    colors = [COLORS[config[0]] for config in ordered]
+    runtime.barh(labels, times, color=colors)
+    speedup.barh(labels, [serial / time for time in times], color=colors)
+    runtime.invert_yaxis()
+    speedup.invert_yaxis()
+    speedup.tick_params(axis="y", labelleft=False, left=False)
+    runtime.set_xlabel("Median search time (ms)")
+    speedup.set_xlabel("Speedup vs. serial (×)")
+    speedup.axvline(1, color="0.65", linestyle=":")
+    runtime.grid(axis="x", alpha=0.25)
+    speedup.grid(axis="x", alpha=0.25)
+
+
+def plot_experiments(timings, output, title=None, summary=None):
     if not timings:
         raise ValueError("No benchmark timings found")
     figure, axes = plt.subplots(
@@ -38,7 +61,7 @@ def plot_experiments(timings, output, title=None):
     )
     if title:
         figure.suptitle(title)
-    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer = csv.writer(sys.stdout if summary is None else summary, lineterminator="\n")
     writer.writerow([
         "rows", "dimensions", "k", "seed", "strategy", "schedule",
         "threads_requested", "threads_used", "trials", "median_ms", "speedup", "efficiency_pct",
@@ -58,29 +81,32 @@ def plot_experiments(timings, output, title=None):
             if strategy != "serial":
                 series[strategy, schedule].append((requested, used, median, ratio))
 
-        runtime.axhline(serial, color="0.4", linestyle=":", label="Serial")
-        speedup.axhline(1, color="0.4", linestyle=":")
-        colors = {"local": "#176b6f", "shared": "#a34d24"}
-        for (strategy, schedule), points in sorted(series.items()):
-            requested, used, medians_ms, ratios = zip(*points)
-            style = "-" if schedule == "static" else "--"
-            label = f"{strategy.capitalize()}, {schedule}"
-            runtime.plot(requested, medians_ms, style, marker="o", color=colors[strategy], label=label)
-            speedup.plot(requested, ratios, style, marker="o", color=colors[strategy])
-            for x, actual, ratio in zip(requested, used, ratios):
-                if x != actual:
-                    speedup.annotate(f"{actual} used", (x, ratio), xytext=(3, 5),
-                                     textcoords="offset points", fontsize=8)
-
         rows, dimensions, k, seed = experiment
         configuration = f"{rows:,} rows · {dimensions:,} dimensions · K = {k}"
         if seed:
             configuration += f" · seed {seed}"
         runtime.set_title(configuration)
+        ticks = sorted({point[0] for points in series.values() for point in points})
+        if len(ticks) == 1:
+            plot_single_team(runtime, speedup, medians, serial)
+            continue
+
+        runtime.axhline(serial, color=COLORS["serial"], linestyle=":", label="Serial")
+        speedup.axhline(1, color=COLORS["serial"], linestyle=":")
+        for (strategy, schedule), points in sorted(series.items()):
+            requested, used, medians_ms, ratios = zip(*points)
+            style = "-" if schedule == "static" else "--"
+            label = f"{strategy.capitalize()}, {schedule}"
+            runtime.plot(requested, medians_ms, style, marker="o", color=COLORS[strategy], label=label)
+            speedup.plot(requested, ratios, style, marker="o", color=COLORS[strategy])
+            for x, actual, ratio in zip(requested, used, ratios):
+                if x != actual:
+                    speedup.annotate(f"{actual} used", (x, ratio), xytext=(3, 5),
+                                     textcoords="offset points", fontsize=8)
+
         runtime.set_ylabel("Median search time (ms)")
         speedup.set_ylabel("Speedup vs. serial (×)")
         runtime.legend(fontsize=8)
-        ticks = sorted({point[0] for points in series.values() for point in points})
         for axis in (runtime, speedup):
             axis.set_xlabel("Requested OpenMP threads")
             axis.set_xticks(ticks)
