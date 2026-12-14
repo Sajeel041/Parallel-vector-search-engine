@@ -10,7 +10,7 @@
 namespace pvs {
 
 enum class ParallelStrategy { Shared, ThreadLocal };
-enum class Schedule { Static, Dynamic };
+enum class Schedule { Static, Dynamic, Guided };
 
 struct ParallelOptions {
     int threads = 1;

@@ -136,6 +136,10 @@ def reserve_report_directory(output):
             number += 1
 
 
+def schedule_chart_path(chart):
+    return chart.with_name(f"{chart.stem} - Heap and Schedule Comparison.png")
+
+
 def benchmark_queries(args, vectors, queries):
     try:
         from plot_results import plot_experiments, read_timings
@@ -164,11 +168,13 @@ def benchmark_queries(args, vectors, queries):
 
         report = reserve_report_directory(output)
         chart_name = f"{report.name} - Query K{args.top_k}.png"
-        files = (chart_name, "timings.csv", "summary.csv", "queries.csv")
+        schedule_chart = schedule_chart_path(stage / chart_name)
+        files = (chart_name, schedule_chart.name, "timings.csv", "summary.csv", "queries.csv")
         try:
             with (stage / "summary.csv").open("w", encoding="utf-8", newline="") as summary:
                 plot_experiments(read_timings([timing_csv]), stage / chart_name,
-                                 title=f"{report.name} · Serial vs. parallel search", summary=summary)
+                                 title=f"{report.name} · Serial vs. parallel search", summary=summary,
+                                 schedule_output=schedule_chart)
             for name in files:
                 (stage / name).rename(report / name)
         except BaseException:
@@ -273,6 +279,7 @@ def search_index(args):
             print("  No matching terms")
     if chart is not None:
         print(f"Saved benchmark chart at {chart}")
+        print(f"Saved heap and schedule chart at {schedule_chart_path(chart)}")
     elif args.benchmark:
         print("Benchmark requires a query with at least one term in the index vocabulary.")
 
@@ -300,7 +307,7 @@ def main():
     search.add_argument("--engine", type=Path, default=Path("build/pvs_search"))
     search.add_argument("--strategy", choices=("serial", "local", "shared"), default="serial")
     search.add_argument("--threads", type=positive_int, default=4)
-    search.add_argument("--schedule", choices=("static", "dynamic"), default="static")
+    search.add_argument("--schedule", choices=("static", "dynamic", "guided"), default="static")
     search.add_argument("--benchmark", action="store_true", help="compare serial and OpenMP search and save a chart")
     search.add_argument("--benchmark-engine", type=Path, default=Path("build/benchmarks/pvs_benchmark"))
     search.add_argument("--repetitions", type=positive_int, default=5, help="timed runs per benchmark configuration")

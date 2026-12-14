@@ -16,8 +16,8 @@
 namespace {
 
 constexpr auto usage =
-    "Usage: pvs_search [--batch] DATASET.csv QUERY.csv K [serial | shared THREADS [static|dynamic]"
-    " | local THREADS [static|dynamic]]\n"
+    "Usage: pvs_search [--batch] DATASET.csv QUERY.csv K [serial | shared THREADS [static|dynamic|guided]"
+    " | local THREADS [static|dynamic|guided]]\n"
     "In batch mode, pass one query per row or use - to read query rows from stdin.\n";
 
 template <typename Integer>
@@ -95,11 +95,18 @@ int main(int argc, char* argv[])
             }
             options.threads = static_cast<int>(threads);
             const std::string_view schedule = argc == 7 ? argv[6] : "static";
-            if (schedule != "static" && schedule != "dynamic")
+            if (schedule == "dynamic")
             {
-                throw std::invalid_argument("Schedule must be static or dynamic");
+                options.schedule = pvs::Schedule::Dynamic;
             }
-            options.schedule = schedule == "static" ? pvs::Schedule::Static : pvs::Schedule::Dynamic;
+            else if (schedule == "guided")
+            {
+                options.schedule = pvs::Schedule::Guided;
+            }
+            else if (schedule != "static")
+            {
+                throw std::invalid_argument("Schedule must be static, dynamic, or guided");
+            }
         }
 
         std::ifstream query_file;

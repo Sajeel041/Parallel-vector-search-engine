@@ -14,7 +14,7 @@ Vector search finds the most relevant items in a dataset by comparing numerical 
 - Parallel search using OpenMP.
 - Cosine similarity and exact top-K retrieval.
 - Shared and thread-local top-K result structures.
-- Static and dynamic workload scheduling.
+- Static, dynamic, and guided OpenMP scheduling.
 - Seeded synthetic vectors and TF-IDF document search.
 - Correctness testing, performance benchmarking, and scalability analysis.
 
@@ -103,7 +103,7 @@ Add `--top-k 5 --benchmark --threads 4` to return up to five passages and genera
 
 ## WikiText-2 Benchmark Design
 
-| Parameter | Measured configuration |
+| Parameter | Benchmark configuration |
 | --- | --- |
 | Source corpus | 600 WikiText-2 Raw training articles |
 | Saved index | 15,805 passage vectors in `embedings/wikitext2/` |
@@ -113,7 +113,7 @@ Add `--top-k 5 --benchmark --threads 4` to return up to five passages and genera
 | Top-K | 3 passages |
 | Repetitions | 5 per query and configuration |
 | Similarity metric | Cosine similarity |
-| Scheduling | Static and dynamic |
+| Scheduling | Static, dynamic, and guided |
 
 Each configuration uses the same saved passage vectors, query vectors, and Release build. Timings include scoring, synchronization, and result merging. Index creation, CSV loading, and correctness checks occur outside the timed interval.
 
@@ -127,7 +127,7 @@ Each configuration uses the same saved passage vectors, query vectors, and Relea
 
 ### Benchmark Results
 
-Run a query with `--benchmark` to measure serial and OpenMP search on the saved WikiText-2 index. Each completed run saves its chart, query text, and CSV timings in a numbered folder under `results/generated/`. [How to benchmark a query](datasets/README.md#benchmark-a-query)
+Run a query with `--benchmark` to measure serial and OpenMP search on the saved WikiText-2 index. Each completed run saves a summary chart, a chart showing both heaps and all three schedules, the query text, and CSV timings in a numbered folder under `results/generated/`. [How to benchmark a query](datasets/README.md#benchmark-a-query)
 
 ## Correctness Testing
 

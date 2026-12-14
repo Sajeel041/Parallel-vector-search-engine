@@ -61,7 +61,7 @@ int main()
 
     for (const auto strategy : {pvs::ParallelStrategy::Shared, pvs::ParallelStrategy::ThreadLocal})
     {
-        for (const auto schedule : {pvs::Schedule::Static, pvs::Schedule::Dynamic})
+        for (const auto schedule : {pvs::Schedule::Static, pvs::Schedule::Dynamic, pvs::Schedule::Guided})
         {
             for (const int threads : {1, 2, 4, 8})
             {

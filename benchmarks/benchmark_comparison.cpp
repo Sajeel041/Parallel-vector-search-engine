@@ -156,17 +156,22 @@ int main(int argc, char* argv[])
         const auto k = positive_integer<std::size_t>(argv[3], "K");
         const auto repetitions = positive_integer<std::size_t>(argv[4], "REPETITIONS");
 
+        constexpr std::pair<pvs::Schedule, const char*> schedules[] = {
+            {pvs::Schedule::Static, "static"},
+            {pvs::Schedule::Dynamic, "dynamic"},
+            {pvs::Schedule::Guided, "guided"}
+        };
         std::vector<SearchCase> cases{{"serial", "none", {}, true}};
         for (int arg = 5; arg < argc; ++arg)
         {
             const int threads = positive_integer<int>(argv[arg], "THREADS");
             for (const auto strategy : {pvs::ParallelStrategy::Shared, pvs::ParallelStrategy::ThreadLocal})
             {
-                for (const auto schedule : {pvs::Schedule::Static, pvs::Schedule::Dynamic})
+                for (const auto& [schedule, name] : schedules)
                 {
                     cases.push_back({
                         strategy == pvs::ParallelStrategy::Shared ? "shared" : "local",
-                        schedule == pvs::Schedule::Static ? "static" : "dynamic",
+                        name,
                         {threads, strategy, schedule},
                         false
                     });

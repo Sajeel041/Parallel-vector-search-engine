@@ -66,7 +66,7 @@ def test_saved_index(engine):
         common = (sys.executable, SEARCH, "search", index, "--engine", engine)
         results = run(*common, "--queries", queries)
         parallel = run(*common, "--query", first, "--query", unknown, "--query", second,
-                       "--strategy", "local", "--threads", "4", "--schedule", "dynamic")
+                       "--strategy", "local", "--threads", "4", "--schedule", "guided")
         assert results == parallel
         sections = results.splitlines()
         assert sections[1].startswith(f"  [{best['id']}] {float(best['score']):.6f}  ")
@@ -132,6 +132,11 @@ def test_query_benchmark(engine, benchmark):
         run(sys.executable, SEARCH, "build", source, index)
         reports = directory / "reports"
         common = (sys.executable, SEARCH, "search", index, "--query", "Jupiter")
+        expected_cases = {("serial", "none")} | {
+            (heap, schedule)
+            for heap in ("shared", "local")
+            for schedule in ("static", "dynamic", "guided")
+        }
 
         for number, k in ((1, 1), (2, 3), (6, 3)):
             if number == 6:
@@ -143,19 +148,23 @@ def test_query_benchmark(engine, benchmark):
             ranked, _, chart_path = result.partition("Saved benchmark chart at ")
             assert ranked == reference
             assert sum(line.startswith("  [") for line in ranked.splitlines()) == k
-            chart = Path(chart_path.strip())
+            comparison_path, detail_line = chart_path.splitlines()
+            chart = Path(comparison_path)
             report = chart.parent
             assert report == reports.resolve() / f"Result {number}"
             assert chart.name == f"Result {number} - Query K{k}.png"
             assert chart.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+            detail = report / f"Result {number} - Query K{k} - Heap and Schedule Comparison.png"
+            assert detail_line == f"Saved heap and schedule chart at {detail}"
+            assert detail.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
             assert (report / "summary.csv").is_file()
             with (report / "queries.csv").open(newline="", encoding="utf-8") as query_file:
                 assert list(csv.DictReader(query_file)) == [{"query_id": "0", "query": "Jupiter"}]
             with (report / "timings.csv").open(newline="", encoding="utf-8") as source_csv:
                 trials = list(csv.DictReader(source_csv))
-            assert len(trials) == 10
+            assert len(trials) == 14
             assert {row["k"] for row in trials} == {str(k)}
-            assert {row["strategy"] for row in trials} == {"serial", "shared", "local"}
+            assert {(row["strategy"], row["schedule"]) for row in trials} == expected_cases
 
         assert {path.name for path in reports.iterdir()} == {f"Result {number}" for number in range(1, 7)}
 

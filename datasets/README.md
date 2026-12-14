@@ -31,9 +31,16 @@ python3 -m pip install matplotlib
 python3 scripts/search_documents.py search --query "Which spacecraft explored Jupiter?" --top-k 5 --benchmark --threads 4
 ```
 
-The benchmark uses the same query vectors, saved index, and K for every configuration. It compares serial search, the shared heap, and thread-local heaps with both OpenMP schedules. The dataset loads once and the runner checks each timed ranking against the serial result. The terminal prints that ranking and the full path to the generated chart. Timings cover search and result selection after loading, with five repetitions per configuration by default.
+The benchmark uses the same query vectors, saved index, and K for every configuration. It runs serial search and both heap strategies with static, dynamic, and guided scheduling. Static assigns fixed row ranges. Dynamic hands out chunks of 64 rows. Guided hands out larger chunks first and shrinks them toward 64 rows as work runs out. [OpenMP scheduling rules](https://www.openmp.org/spec-html/5.1/openmpsu48.html)
 
-Each completed benchmark gets a numbered folder under `results/generated/`. For example, the sixth run with K = 5 saves `Result 6/Result 6 - Query K5.png`. The sequence advances across different values of K. Each folder also contains `queries.csv` with the text of each timed query, plus `timings.csv` and `summary.csv` with every tested strategy and schedule. The chart compares serial search with the fastest measured OpenMP configuration. Use `--repetitions` or `--results-dir` to change the defaults. With a multi-config Windows build, pass `--benchmark-engine build/benchmarks/Release/pvs_benchmark.exe`.
+The dataset loads once and the runner checks each timed ranking against the serial result. Timings cover search and result selection after loading, with five repetitions per configuration by default. For a regular search with a single OpenMP configuration, choose a schedule with `--schedule static`, `--schedule dynamic`, or `--schedule guided`.
+
+Each completed benchmark gets a numbered folder under `results/generated/`. For the sixth run with K = 5, the terminal prints the paths to both charts in `Result 6/`.
+
+- `Result 6 - Query K5.png` compares serial search with the fastest measured OpenMP configuration.
+- `Result 6 - Query K5 - Heap and Schedule Comparison.png` shows all seven configurations, with each heap and schedule labeled.
+
+The same folder holds `queries.csv`, `timings.csv`, and `summary.csv`. Use `--repetitions` or `--results-dir` to change the defaults. With a multi-config Windows build, pass `--benchmark-engine build/benchmarks/Release/pvs_benchmark.exe`.
 
 ## Numeric CSV inputs
 

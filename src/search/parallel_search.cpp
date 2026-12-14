@@ -93,6 +93,14 @@ std::vector<SearchResult> parallel_search(
                 visit(row);
             }
         }
+        else if (options.schedule == Schedule::Guided)
+        {
+            #pragma omp for schedule(guided, 64) nowait
+            for (std::ptrdiff_t row = 0; row < rows; ++row)
+            {
+                visit(row);
+            }
+        }
         else
         {
             #pragma omp for schedule(static) nowait
