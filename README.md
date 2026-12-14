@@ -99,7 +99,7 @@ python3 scripts/search_documents.py search --query "Which spacecraft explored Ju
 
 Search uses the saved index in `embedings/wikitext2/` by default and displays the top three passages and their cosine scores. For a multi-config Windows build, pass `--engine build/Release/pvs_search.exe`. [Index setup and query options](datasets/README.md#search-passages-from-wikitext-2-raw)
 
-Add `--top-k 5 --benchmark --threads 4` to return up to five passages and generate a fresh serial-versus-OpenMP chart for that query. Query reports are saved under `results/generated/`. [Query benchmark options](datasets/README.md#benchmark-a-query)
+Add `--top-k 5 --benchmark --threads 4` to return up to five passages and generate a fresh serial-versus-OpenMP chart for that query. Numbered report folders under `results/generated/` save the query text, chart, and timings together. [Query benchmark options](datasets/README.md#benchmark-a-query)
 
 ## WikiText-2 Benchmark Design
 

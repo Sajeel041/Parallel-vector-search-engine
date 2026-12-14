@@ -4,17 +4,18 @@ import argparse
 import csv
 import io
 import json
+import re
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from textwrap import shorten
-from uuid import uuid4
 
 from chunk_documents import passages
 from generate_embeddings import NGRAM_RANGE, csv_rows, fit_documents, read_documents, write_vectors
 
 
 DEFAULT_INDEX = Path("embedings/wikitext2")
+RESULT_NAME = re.compile(r"Result ([1-9][0-9]*)")
 
 
 def positive_int(value):
@@ -120,7 +121,22 @@ def run_engine(command, **kwargs):
     return result.stdout
 
 
-def benchmark_queries(args, vectors):
+def reserve_report_directory(output):
+    numbers = (
+        int(match[1]) for entry in output.iterdir()
+        if (match := RESULT_NAME.fullmatch(entry.name))
+    )
+    number = max(numbers, default=0) + 1
+    while True:
+        report = output / f"Result {number}"
+        try:
+            report.mkdir()
+            return report
+        except FileExistsError:
+            number += 1
+
+
+def benchmark_queries(args, vectors, queries):
     try:
         from plot_results import plot_experiments, read_timings
     except ImportError as error:
@@ -128,10 +144,9 @@ def benchmark_queries(args, vectors):
 
     output = args.results_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    report = output / f"query-k{args.top_k}-{uuid4().hex[:10]}"
     with TemporaryDirectory(dir=output, prefix=".benchmark-") as work:
         stage = Path(work)
-        queries_path = stage / "queries.csv"
+        queries_path = stage / "query-vectors.csv"
         rankings_path = stage / "rankings.csv"
         write_vectors(queries_path, vectors)
         command = [
@@ -142,12 +157,26 @@ def benchmark_queries(args, vectors):
         timing_csv = stage / "timings.csv"
         timing_csv.write_text(run_engine(command), encoding="utf-8")
         rankings = rankings_path.read_text(encoding="utf-8")
-        with (stage / "summary.csv").open("w", encoding="utf-8", newline="") as summary:
-            plot_experiments(read_timings([timing_csv]), stage / "comparison.png", summary=summary)
-        queries_path.unlink()
-        rankings_path.unlink()
-        stage.rename(report)
-    return rankings, report
+        with (stage / "queries.csv").open("w", encoding="utf-8", newline="") as source:
+            writer = csv.writer(source)
+            writer.writerow(["query_id", "query"])
+            writer.writerows(enumerate(queries))
+
+        report = reserve_report_directory(output)
+        chart_name = f"{report.name} - Query K{args.top_k}.png"
+        files = (chart_name, "timings.csv", "summary.csv", "queries.csv")
+        try:
+            with (stage / "summary.csv").open("w", encoding="utf-8", newline="") as summary:
+                plot_experiments(read_timings([timing_csv]), stage / chart_name,
+                                 title=f"{report.name} · Serial vs. parallel search", summary=summary)
+            for name in files:
+                (stage / name).rename(report / name)
+        except BaseException:
+            for name in files:
+                (report / name).unlink(missing_ok=True)
+            report.rmdir()
+            raise
+    return rankings, report / chart_name
 
 
 def rank_queries(args, queries, vectors, documents):
@@ -157,9 +186,9 @@ def rank_queries(args, queries, vectors, documents):
         return matches, None
 
     selected = vectors[valid_queries]
-    report = None
+    chart = None
     if args.benchmark:
-        rankings, report = benchmark_queries(args, selected)
+        rankings, chart = benchmark_queries(args, selected, [queries[i] for i in valid_queries])
     else:
         rows = io.StringIO()
         csv.writer(rows).writerows(csv_rows(selected))
@@ -180,7 +209,7 @@ def rank_queries(args, queries, vectors, documents):
             document_id = int(row["id"])
             query_id = valid_queries[int(row["query_id"])]
             matches[query_id].append((document_id, score, documents[document_id]))
-    return matches, report
+    return matches, chart
 
 
 def read_stored_vectors(path, matches):
@@ -223,7 +252,7 @@ def search_index(args):
     documents = read_documents(args.index / "documents.txt")
     model = json.loads((args.index / "model.json").read_text(encoding="utf-8"))
     vectors = query_vectors(model, queries)
-    matches, report = rank_queries(args, queries, vectors, documents)
+    matches, chart = rank_queries(args, queries, vectors, documents)
     stored = read_stored_vectors(args.index / "dataset.csv", matches) if args.show_vectors else {}
     names = model.get("document_names")
     locations = model.get("passages")
@@ -242,8 +271,8 @@ def search_index(args):
                 print(f"    vector: {json.dumps(stored[document_id])}")
         if not ranked:
             print("  No matching terms")
-    if report is not None:
-        print(f"Saved benchmark chart at {report / 'comparison.png'}")
+    if chart is not None:
+        print(f"Saved benchmark chart at {chart}")
     elif args.benchmark:
         print("Benchmark requires a query with at least one term in the index vocabulary.")
 

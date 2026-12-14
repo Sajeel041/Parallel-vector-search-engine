@@ -133,7 +133,10 @@ def test_query_benchmark(engine, benchmark):
         reports = directory / "reports"
         common = (sys.executable, SEARCH, "search", index, "--query", "Jupiter")
 
-        for k in (1, 3):
+        for number, k in ((1, 1), (2, 3), (6, 3)):
+            if number == 6:
+                for previous in range(3, 6):
+                    (reports / f"Result {previous}").mkdir()
             reference = run(*common, "--top-k", str(k), "--engine", engine)
             result = run(*common, "--top-k", str(k), "--benchmark", "--threads", "2",
                          "--repetitions", "2", "--benchmark-engine", benchmark, "--results-dir", reports)
@@ -142,17 +145,19 @@ def test_query_benchmark(engine, benchmark):
             assert sum(line.startswith("  [") for line in ranked.splitlines()) == k
             chart = Path(chart_path.strip())
             report = chart.parent
-            assert report.parent == reports.resolve()
-            assert chart.name == "comparison.png"
+            assert report == reports.resolve() / f"Result {number}"
+            assert chart.name == f"Result {number} - Query K{k}.png"
             assert chart.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
             assert (report / "summary.csv").is_file()
+            with (report / "queries.csv").open(newline="", encoding="utf-8") as query_file:
+                assert list(csv.DictReader(query_file)) == [{"query_id": "0", "query": "Jupiter"}]
             with (report / "timings.csv").open(newline="", encoding="utf-8") as source_csv:
                 trials = list(csv.DictReader(source_csv))
             assert len(trials) == 10
             assert {row["k"] for row in trials} == {str(k)}
             assert {row["strategy"] for row in trials} == {"serial", "shared", "local"}
 
-        assert len(list(reports.iterdir())) == 2
+        assert {path.name for path in reports.iterdir()} == {f"Result {number}" for number in range(1, 7)}
 
 
 if __name__ == "__main__":
