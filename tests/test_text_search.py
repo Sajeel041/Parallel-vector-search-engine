@@ -137,12 +137,14 @@ def test_query_benchmark(engine, benchmark):
             reference = run(*common, "--top-k", str(k), "--engine", engine)
             result = run(*common, "--top-k", str(k), "--benchmark", "--threads", "2",
                          "--repetitions", "2", "--benchmark-engine", benchmark, "--results-dir", reports)
-            ranked, _, report_path = result.partition("Saved benchmark chart and CSV files in ")
+            ranked, _, chart_path = result.partition("Saved benchmark chart at ")
             assert ranked == reference
             assert sum(line.startswith("  [") for line in ranked.splitlines()) == k
-            report = Path(report_path.strip())
+            chart = Path(chart_path.strip())
+            report = chart.parent
             assert report.parent == reports.resolve()
-            assert (report / "comparison.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+            assert chart.name == "comparison.png"
+            assert chart.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
             assert (report / "summary.csv").is_file()
             with (report / "timings.csv").open(newline="", encoding="utf-8") as source_csv:
                 trials = list(csv.DictReader(source_csv))

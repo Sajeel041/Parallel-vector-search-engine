@@ -31,7 +31,7 @@ python3 -m pip install matplotlib
 python3 scripts/search_documents.py search --query "Which spacecraft explored Jupiter?" --top-k 5 --benchmark --threads 4
 ```
 
-The benchmark uses the same query vectors, saved index, and K for every configuration. It compares serial search, the shared heap, and thread-local heaps with both OpenMP schedules. The dataset loads once and the runner checks each timed ranking against the serial result. The terminal prints that ranking alongside the report location. Timings cover search and result selection after loading, with five repetitions per configuration by default.
+The benchmark uses the same query vectors, saved index, and K for every configuration. It compares serial search, the shared heap, and thread-local heaps with both OpenMP schedules. The dataset loads once and the runner checks each timed ranking against the serial result. The terminal prints that ranking and the full path to `comparison.png`. Timings cover search and result selection after loading, with five repetitions per configuration by default.
 
 Every benchmark run that has a valid query saves `comparison.png`, `timings.csv`, and `summary.csv` in a new folder under `results/generated/`. The chart compares serial search with the fastest measured OpenMP configuration. The CSV files retain every tested strategy and schedule. Use `--repetitions` or `--results-dir` to change the defaults. With a multi-config Windows build, pass `--benchmark-engine build/benchmarks/Release/pvs_benchmark.exe`.
 

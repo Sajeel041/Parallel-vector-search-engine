@@ -243,7 +243,7 @@ def search_index(args):
         if not ranked:
             print("  No matching terms")
     if report is not None:
-        print(f"Saved benchmark chart and CSV files in {report}")
+        print(f"Saved benchmark chart at {report / 'comparison.png'}")
     elif args.benchmark:
         print("Benchmark requires a query with at least one term in the index vocabulary.")
 
