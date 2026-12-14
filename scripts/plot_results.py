@@ -1,4 +1,4 @@
-"""Summarize raw benchmark timings and plot median time and speedup."""
+"""Summarize raw timings and compare serial search with the fastest OpenMP setup."""
 
 import argparse
 import csv
@@ -11,7 +11,7 @@ from pathlib import Path
 from matplotlib import pyplot as plt
 
 
-COLORS = {"serial": "0.4", "local": "#176b6f", "shared": "#a34d24"}
+STRATEGY_NAMES = {"local": "Thread-local heaps", "shared": "Shared heap"}
 
 
 def read_timings(paths):
@@ -33,84 +33,68 @@ def read_timings(paths):
     return timings
 
 
-def plot_single_team(runtime, speedup, medians, serial):
-    ordered = sorted(medians, key=lambda config: (config[0] != "serial", config))
-    labels = [
-        "Serial" if strategy == "serial" else f"{strategy.capitalize()}, {schedule} ({used} threads)"
-        for strategy, schedule, _, used in ordered
-    ]
-    times = [medians[config] for config in ordered]
-    colors = [COLORS[config[0]] for config in ordered]
-    runtime.barh(labels, times, color=colors)
-    speedup.barh(labels, [serial / time for time in times], color=colors)
-    runtime.invert_yaxis()
-    speedup.invert_yaxis()
-    speedup.tick_params(axis="y", labelleft=False, left=False)
-    runtime.set_xlabel("Median search time (ms)")
-    speedup.set_xlabel("Speedup vs. serial (×)")
-    speedup.axvline(1, color="0.65", linestyle=":")
-    runtime.grid(axis="x", alpha=0.25)
-    speedup.grid(axis="x", alpha=0.25)
+def plot_comparison(axis, experiment, medians, serial):
+    parallel = min((config for config in medians if config[0] != "serial"),
+                   key=medians.get, default=None)
+    if parallel is None:
+        raise ValueError(f"Missing OpenMP measurements for rows/dimensions/K/seed {experiment}")
+
+    strategy, schedule, _, threads = parallel
+    parallel_time = medians[parallel]
+    team = "1 thread used" if threads == 1 else f"{threads} threads used"
+    labels = ["Serial search\n1 thread", f"OpenMP parallel search\n{team}"]
+    times = [serial, parallel_time]
+    bars = axis.barh(labels, times, color=["#42546c", "#13766e"], height=0.52)
+    axis.bar_label(bars, labels=[
+        f"{time:,.2f} ms" if time >= 1 else f"{time:.3g} ms" for time in times
+    ], padding=7, fontsize=12, fontweight="bold")
+    axis.invert_yaxis()
+    axis.set_xlim(0, max(times) * 1.25)
+    axis.margins(y=0.2)
+    axis.tick_params(axis="y", length=0, pad=12, labelsize=11)
+    axis.set_axisbelow(True)
+    axis.grid(axis="x", alpha=0.18)
+    for side in ("top", "right", "left"):
+        axis.spines[side].set_visible(False)
+
+    rows, dimensions, k, _ = experiment
+    change = parallel_time / serial - 1
+    if change < 0:
+        outcome = f"OpenMP used {-change:.1%} less search time ({serial / parallel_time:.2f}× speedup)"
+    elif change > 0:
+        outcome = f"OpenMP used {change:.1%} more search time"
+    else:
+        outcome = "Both took the same search time"
+    axis.set_title(f"{outcome}\n{rows:,} vectors · {dimensions:,} dimensions · K = {k}", pad=14)
+    axis.set_xlabel("Median search time (ms) · Shorter bar means faster search\n"
+                    f"Best OpenMP configuration · {STRATEGY_NAMES[strategy]} · {schedule} scheduling",
+                    labelpad=9)
 
 
 def plot_experiments(timings, output, title=None, summary=None):
     if not timings:
         raise ValueError("No benchmark timings found")
     figure, axes = plt.subplots(
-        len(timings), 2, squeeze=False, figsize=(11, 3.4 * len(timings)), layout="constrained"
+        len(timings), 1, squeeze=False, figsize=(9.4, 3.8 * len(timings)), layout="constrained"
     )
-    if title:
-        figure.suptitle(title)
+    figure.suptitle(title or "Serial vs. parallel search", fontsize=17, fontweight="bold")
     writer = csv.writer(sys.stdout if summary is None else summary, lineterminator="\n")
     writer.writerow([
         "rows", "dimensions", "k", "seed", "strategy", "schedule",
         "threads_requested", "threads_used", "trials", "median_ms", "speedup", "efficiency_pct",
     ])
-    for (experiment, trials), (runtime, speedup) in zip(sorted(timings.items()), axes):
+    for (experiment, trials), (axis,) in zip(sorted(timings.items()), axes):
         medians = {config: statistics.median(samples) for config, samples in trials.items()}
         serial = medians.get(("serial", "none", 1, 1))
         if serial is None:
             raise ValueError(f"Missing serial baseline for rows/dimensions/K/seed {experiment}")
 
-        series = defaultdict(list)
         for (strategy, schedule, requested, used), median in sorted(medians.items()):
             config = (strategy, schedule, requested, used)
             ratio = serial / median
             writer.writerow([*experiment, *config, len(trials[config]),
                              f"{median:.6f}", f"{ratio:.3f}", f"{ratio / used * 100:.1f}"])
-            if strategy != "serial":
-                series[strategy, schedule].append((requested, used, median, ratio))
-
-        rows, dimensions, k, seed = experiment
-        configuration = f"{rows:,} rows · {dimensions:,} dimensions · K = {k}"
-        if seed:
-            configuration += f" · seed {seed}"
-        runtime.set_title(configuration)
-        ticks = sorted({point[0] for points in series.values() for point in points})
-        if len(ticks) == 1:
-            plot_single_team(runtime, speedup, medians, serial)
-            continue
-
-        runtime.axhline(serial, color=COLORS["serial"], linestyle=":", label="Serial")
-        speedup.axhline(1, color=COLORS["serial"], linestyle=":")
-        for (strategy, schedule), points in sorted(series.items()):
-            requested, used, medians_ms, ratios = zip(*points)
-            style = "-" if schedule == "static" else "--"
-            label = f"{strategy.capitalize()}, {schedule}"
-            runtime.plot(requested, medians_ms, style, marker="o", color=COLORS[strategy], label=label)
-            speedup.plot(requested, ratios, style, marker="o", color=COLORS[strategy])
-            for x, actual, ratio in zip(requested, used, ratios):
-                if x != actual:
-                    speedup.annotate(f"{actual} used", (x, ratio), xytext=(3, 5),
-                                     textcoords="offset points", fontsize=8)
-
-        runtime.set_ylabel("Median search time (ms)")
-        speedup.set_ylabel("Speedup vs. serial (×)")
-        runtime.legend(fontsize=8)
-        for axis in (runtime, speedup):
-            axis.set_xlabel("Requested OpenMP threads")
-            axis.set_xticks(ticks)
-            axis.grid(axis="y", alpha=0.25)
+        plot_comparison(axis, experiment, medians, serial)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output, dpi=150)

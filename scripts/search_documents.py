@@ -143,8 +143,7 @@ def benchmark_queries(args, vectors):
         timing_csv.write_text(run_engine(command), encoding="utf-8")
         rankings = rankings_path.read_text(encoding="utf-8")
         with (stage / "summary.csv").open("w", encoding="utf-8", newline="") as summary:
-            title = f"Query benchmark · batch size {vectors.shape[0]}"
-            plot_experiments(read_timings([timing_csv]), stage / "comparison.png", title, summary=summary)
+            plot_experiments(read_timings([timing_csv]), stage / "comparison.png", summary=summary)
         queries_path.unlink()
         rankings_path.unlink()
         stage.rename(report)

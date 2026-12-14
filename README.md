@@ -129,7 +129,7 @@ Each configuration uses the same saved passage vectors, query vectors, and Relea
 
 On the saved WikiText-2 index, median search time was **239.31 ms** for serial search and **60.94 ms** for the fastest four-thread OpenMP configuration, a **3.93× speedup**. All 180 timed searches matched the serial top-three ranking. [Raw WikiText-2 timings](results/reference/wikitext2-passages.csv)
 
-![WikiText-2 median search time and speedup by OpenMP strategy and thread count](results/reference/wikitext2-passages.png)
+![WikiText-2 median search time for serial search and the fastest OpenMP configuration](results/reference/wikitext2-passages.png)
 
 ## Correctness Testing
 
