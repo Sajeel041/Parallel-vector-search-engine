@@ -67,7 +67,7 @@ All strategies use cosine similarity and break score ties by ascending row ID. T
 ├── scripts/             # Dataset generation and plotting
 ├── datasets/            # Input dataset format and generated vectors
 ├── tests/               # Correctness and boundary tests
-├── results/             # Benchmark outputs and plots
+├── results/             # Local benchmark reports
 ├── CMakeLists.txt
 ├── README.md
 └── .gitignore
@@ -127,9 +127,7 @@ Each configuration uses the same saved passage vectors, query vectors, and Relea
 
 ### Benchmark Results
 
-On the saved WikiText-2 index, median search time was **239.31 ms** for serial search and **60.94 ms** for the fastest four-thread OpenMP configuration, a **3.93× speedup**. All 180 timed searches matched the serial top-three ranking. [Raw WikiText-2 timings](results/reference/wikitext2-passages.csv)
-
-![WikiText-2 median search time for serial search and the fastest OpenMP configuration](results/reference/wikitext2-passages.png)
+Run a query with `--benchmark` to measure serial and OpenMP search on the saved WikiText-2 index. Each completed run saves its chart, query text, and CSV timings in a numbered folder under `results/generated/`. [How to benchmark a query](datasets/README.md#benchmark-a-query)
 
 ## Correctness Testing
 
