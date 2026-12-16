@@ -22,6 +22,20 @@ python3 scripts/search_documents.py search --query "your question here" --strate
 
 The default query index is `embedings/wikitext2/`. Use `--top-k` to change the result count from three, and add `--show-vectors` to print the stored coordinates. Repeat `--query` or pass `--queries path/to/queries.txt` to load the index once for several queries. Use `--engine` to point to a different executable, such as `build/Release/pvs_search.exe` for a multi-config Windows build.
 
+### Benchmark two WikiText input sizes
+
+Build the engine in Release mode and prepare the saved index using the commands above. From the repository root, run the sweep with the four questions in `datasets/sample/wikitext-benchmark-queries.txt`.
+
+```bash
+python3 -m pip install scikit-learn matplotlib
+export OMP_WAIT_POLICY=PASSIVE OMP_PLACES=cores OMP_PROC_BIND=spread
+python3 scripts/benchmark_wikitext.py
+```
+
+The smaller input is the first 8,000 rows of the saved index. The full input is all 15,805 rows. Both use the same 8,192 features, numeric query vectors, and K of 3. The runner measures the serial baseline and both heap strategies under static, dynamic, and guided schedules at OpenMP team sizes of 1, 2, and 4. It runs five timed trials per query and configuration, for 760 timed searches. The benchmark checks each ranking against serial search for that input size. The sweep confirms all requested team sizes and trials appear in the timing records.
+
+Results go to `results/generated/wikitext-scaling/`. The two `timings-*.csv` files retain each query and trial. `summary.csv` pools the four queries per configuration and reports median search time, speedup, and efficiency. Both charts use those medians. `queries.csv` maps query IDs to text, and `query-vectors.csv` records the exact vectors reused for both inputs. The 8,000-row dataset copy is temporary. Use `--output` for another run and `--benchmark-engine build/benchmarks/Release/pvs_benchmark.exe` for a multi-config Windows build.
+
 ### Benchmark a query
 
 With Matplotlib installed and `pvs_benchmark` built, add `--benchmark` to a text query. Choose K at runtime with `--top-k`.

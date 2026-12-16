@@ -106,16 +106,16 @@ Add `--top-k 5 --benchmark --threads 4` to return up to five passages and genera
 | Parameter | Benchmark configuration |
 | --- | --- |
 | Source corpus | 600 WikiText-2 Raw training articles |
-| Saved index | 15,805 passage vectors in `embedings/wikitext2/` |
+| Input sizes | First 8,000 passage vectors and all 15,805 passage vectors from `embedings/wikitext2/` |
 | Vector dimensions | 8,192 TF-IDF features |
 | Queries | 4 text queries embedded with the saved vocabulary |
-| Worker configurations | 1 thread for serial search and 2 or 4 for OpenMP |
+| Worker configurations | Serial baseline and OpenMP teams of 1, 2, and 4 workers |
 | Top-K | 3 passages |
 | Repetitions | 5 per query and configuration |
 | Similarity metric | Cosine similarity |
 | Scheduling | Static, dynamic, and guided |
 
-Each configuration uses the same saved passage vectors, query vectors, and Release build. Timings include scoring, synchronization, and result merging. Index creation, CSV loading, and correctness checks occur outside the timed interval.
+The smaller workload uses the first 8,000 rows of the full index. Both sizes reuse the same saved TF-IDF vocabulary, query vectors, and Release build. Timings include scoring, synchronization, and result merging. Index creation, CSV loading, and correctness checks occur outside the timed interval.
 
 ### Performance Metrics
 
@@ -127,7 +127,9 @@ Each configuration uses the same saved passage vectors, query vectors, and Relea
 
 ### Benchmark Results
 
-Run a query with `--benchmark` to measure serial and OpenMP search on the saved WikiText-2 index. Each completed run saves a summary chart, a chart showing both heaps and all three schedules, the query text, and CSV timings in a numbered folder under `results/generated/`. [How to benchmark a query](datasets/README.md#benchmark-a-query)
+Run `python3 scripts/benchmark_wikitext.py` to measure both WikiText-2 input sizes and write the raw timings, median speedups, and comparison charts. [How to run the two-size benchmark](datasets/README.md#benchmark-two-wikitext-input-sizes)
+
+For an individual question, the `search --benchmark` command saves its charts and timings in a numbered folder under `results/generated/`. [How to benchmark a query](datasets/README.md#benchmark-a-query)
 
 ## Correctness Testing
 
